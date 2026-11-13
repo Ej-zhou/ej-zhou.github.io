@@ -170,11 +170,15 @@ function downloadErrata() {
   const map = L.map('map', { zoomControl: true, worldCopyJump: true })
     .setView([32, 8], 3);
 
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &nbsp;&middot;&nbsp; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: 'abcd',
+  // Esri Dark Gray Canvas: keyless. (CARTO basemaps began requiring an API key.)
+  const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
+  const tileOpts = {
+    attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &nbsp;&middot;&nbsp; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxNativeZoom: 16,
     maxZoom: 19,
-  }).addTo(map);
+  };
+  L.tileLayer(`${esri}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, tileOpts).addTo(map);
+  L.tileLayer(`${esri}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { ...tileOpts, attribution: '' }).addTo(map);
 
   const byIdx = new Map();
   const markers = movies.map((m, idx) => {
