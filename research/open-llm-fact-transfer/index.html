@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fact Transfer in Open LLMs</title>
+<meta name="claude:search" content="开源基座模型上的跨语言事实迁移:40 个开源基座模型微调虚构人物英文传记后用俄语提问;暴露-迁移地图、重复次数斜率、词形通道、理解对产出四张主图;与第三部分缩放规律的逐家族对账。中文,配论文第四部分。Cross-lingual fact transfer in open LLMs, Section 4 data page.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600&display=swap">
+<style>
+/* 布局:单栏长页——做法、一张主表、一张图、几条观察;与第三部分结果页同一套记号 */
+:root{
+  --bg:#ffffff; --wash:#f0f1f3; --ink:#15171a; --ink2:#3c4047; --ink3:#676c75; --line:#e4e6ea; --line2:#c8ccd2;
+  --heat:#2a78d6;
+  --qw1:#93b9e8; --qw2:#6397d8; --qw3:#3a74c6; --qw4:#1d4f99; --ol:#d95b26; --gm1:#4cbd90; --gm2:#0f8a60;
+  --text:'IBM Plex Sans','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,'PingFang SC','Microsoft YaHei','Noto Sans SC',monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14161a; --wash:#22252b; --ink:#e7e9ec; --ink2:#b3b8c0; --ink3:#878d97; --line:#272a30; --line2:#3d4149;
+    --heat:#3987e5;
+    --qw1:#a9c8f2; --qw2:#7fa9e8; --qw3:#5493e8; --qw4:#3a6fc4; --ol:#e4793f; --gm1:#5ad3a6; --gm2:#23a375; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14161a; --wash:#22252b; --ink:#e7e9ec; --ink2:#b3b8c0; --ink3:#878d97; --line:#272a30; --line2:#3d4149;
+  --heat:#3987e5;
+  --qw1:#a9c8f2; --qw2:#7fa9e8; --qw3:#5493e8; --qw4:#3a6fc4; --ol:#e4793f; --gm1:#5ad3a6; --gm2:#23a375; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14.5px/1.65 var(--text);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.gut{max-width:880px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (min-width:720px){.gut{padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}}
+h1{font:600 20px/1.3 var(--text);margin:0}
+h2{font:600 16px/1.35 var(--text);margin:0}
+h3{font:600 14px/1.4 var(--text);margin:22px 0 0}
+p{margin:10px 0 0;max-width:84ch}
+a{color:inherit;text-decoration-color:var(--line2);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:2px solid var(--heat);outline-offset:2px;border-radius:3px}
+.head{padding-top:36px}
+.lead{color:var(--ink2);margin-top:8px}
+.note{color:var(--ink3);font-size:13.5px;line-height:1.5}
+.sec{margin-top:40px}
+.foot{margin-top:64px;padding-block:18px 40px;border-top:1px solid var(--line);color:var(--ink3);font-size:13px}
+.m{font-family:var(--mono);font-variant-ligatures:none;font-size:.9em}
+
+ul.steps{margin:12px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:7px;max-width:84ch}
+ul.finds{margin:12px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:9px;max-width:84ch}
+
+.scroll{overflow-x:auto;margin-top:14px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px;min-width:560px}
+th{font-weight:500;color:var(--ink3);text-align:right;padding:4px 14px 7px 0;white-space:nowrap;vertical-align:bottom}
+th.grp{border-bottom:1px solid var(--line2);text-align:center;padding-bottom:3px}
+td{padding:6px 14px 6px 0;text-align:right;white-space:nowrap;border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-right:20px}
+tr.fam td{border-top:1px solid var(--line2)}
+td.hx{color:var(--ink)}
+
+.fig{margin:14px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:16px 18px;min-width:0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+.cap{color:var(--ink3);font-size:13px;line-height:1.55;margin:10px 0 0}
+.fig .sub{color:var(--ink3);font-size:13.5px;margin:2px 0 10px;max-width:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink2);margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.lg{display:inline-block;width:18px;height:0;border-top:2.5px solid var(--ink)}
+.chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.c-grid{stroke:var(--line);stroke-width:1}
+.c-ax{fill:var(--ink3);font:400 12px var(--text)}
+.c-lab{font:500 12px var(--text);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.c-line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.c-ref{fill:none;stroke:var(--line2);stroke-width:1.5;stroke-dasharray:4 4}
+.c-cross{stroke:var(--ink3);stroke-width:1;stroke-dasharray:2 3}
+.tabs{display:flex;gap:4px;margin-top:24px;border-bottom:1px solid var(--line)}
+.tab{appearance:none;background:none;border:none;border-bottom:2px solid transparent;color:var(--ink3);font:500 14px var(--text);padding:8px 14px 9px;cursor:pointer}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--ink);border-bottom-color:var(--ink)}
+details.tv{font-size:13.5px;margin-top:10px}
+details.tv summary{cursor:pointer;color:var(--ink3);width:max-content;max-width:100%}
+details.tv[open] summary{margin-bottom:4px}
+details.tv table{min-width:480px}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:4px;padding:8px 11px;font-size:12.5px;line-height:1.5;display:none}
+#tip b{display:block;margin-bottom:3px;font-weight:600}
+#tip .tr{display:flex;align-items:center;justify-content:space-between;gap:14px}
+#tip .tr span{display:inline-flex;align-items:center;gap:6px}
+#tip .tr i{width:8px;height:8px;border-radius:2px;display:inline-block}
+#tip .tr em{font-style:normal;font-variant-numeric:tabular-nums;font-weight:600}
+</style>
+</head>
+<body>
+<div class="gut">
+
+<header class="head">
+  <h1>开源模型里的事实迁移</h1>
+  <p class="lead">论文第四部分:把第三部分那批虚构人物的英文传记微调进 40 个开源基座模型,换俄语提问。从零预训练的结果在<a href="https://claude.ai/artifact/YL7CRQK7gpqaoGfKeUgEsx">英俄网格的结果页</a>。</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab on" data-v="view-main" role="tab" aria-selected="true">主线</button>
+  <button class="tab" data-v="view-score" role="tab" aria-selected="false">对账</button>
+  <button class="tab" data-v="view-table" role="tab" aria-selected="false">全部模型大表</button>
+</nav>
+
+<div id="view-main">
+
+<section class="sec">
+  <h2>做法与对照</h2>
+  <ul class="steps">
+    <li>人物与题目与第三部分完全相同:1,000 个虚构人物,仅英语人物只有英文传记,每人 10–1,000 篇;十选一,机会线 0.10。微调:288,000 篇传记 + 1:4 普通文本(英俄各半),lr 3e-5,单种子;每模型评 31,300 题。</li>
+    <li>对照全部干净:微调前俄语提问 ≈0.10;无传记人物 ≈0.10;换一种没见过的说法问,不降——不是在背模板。</li>
+    <li>34 个已完赛(6 个在队)。24 个模型预训练语料公开,俄语量逐一实测或取自配置,公式预测先于结果提交;审计与出处在仓库 <span class="m">corpus_ru/COMPOSITIONS.md</span>。</li>
+  </ul>
+</section>
+
+<section class="sec">
+  <h2>公式(第三部分,16 格拟合,此页零改动使用)</h2>
+<div style="margin:14px 0 0;padding:18px 20px;background:var(--wash);border-radius:4px;overflow-x:auto">
+    <div class="m" style="font-size:14.5px;white-space:nowrap">Accuracy = 0.10 + 0.90 × P<sub>en</sub> × T</div>
+    <div class="m" style="margin-top:16px;font-size:14.5px;white-space:nowrap;display:flex;align-items:center">
+      <span style="margin-right:12px">T / (1 − T) =</span>
+      <span style="display:inline-flex;flex-direction:column;align-items:center">
+        <span style="padding:0 12px 5px">(k / 100)<sup>0.262</sup></span>
+        <span style="border-top:1.5px solid var(--ink);padding:7px 12px 0;display:inline-flex;align-items:center;gap:9px">
+          <span style="display:inline-flex;flex-direction:column;align-items:center"><span>0.90B</span><span style="border-top:1px solid var(--ink);margin-top:2px;padding:2px 5px 0">N</span></span>
+          <span>+</span>
+          <span style="display:inline-flex;flex-direction:column;align-items:center"><span>12.8B</span><span style="border-top:1px solid var(--ink);margin-top:2px;padding:2px 5px 0">D<sub>en</sub></span></span>
+          <span>+</span>
+          <span style="display:inline-flex;flex-direction:column;align-items:center"><span>12.8B</span><span style="border-top:1px solid var(--ink);margin-top:2px;padding:2px 5px 0">D<sub>ru</sub></span></span>
+        </span>
+      </span>
+    </div>
+  </div>
+  <p class="note">三个数全部来自第三部分预算内 16 个格子(N ≤ 593M、D ≤ 10.8B)的拟合:γ = 0.262,N<sub>s</sub> = 0.90B,D<sub>s</sub> = 51B;每语言一项各取 D<sub>s</sub>/4 ≈ 12.8B。两种语言各占一半(D<sub>en</sub> = D<sub>ru</sub> = D/2)时,两项文本合回 D<sub>s</sub>/D,即原公式;D 推到无穷即第二块图的虚线。</p>
+</section>
+
+<section class="sec">
+  <h2>定律图谱(网格与开源同框)</h2>
+  <figure class="fig">
+    <h3 style="margin:0 0 2px">曲线族:网格实测对公式</h3>
+    <p class="sub">第三部分网格(固定配比的 25 格,每人 1,000 篇):迁移 odds 对训练文本量,双对数;每个模型大小一条线,虚线为公式。odds = T/(1−T),T 已除以实测 P_en。</p>
+    <div class="chart" id="cfam"></div>
+    <p class="cap">公式的家乡:五条曲线被三个参数同时压住。这是后文一切外推的锚。</p>
+  </figure>
+  <div class="cols" style="margin-top:14px">
+    <figure class="fig">
+      <h3 style="margin:0 0 2px">等迁移景观</h3>
+      <p class="sub">参数量 × 俄语量平面(双对数),灰线 = 公式的等迁移线;灰点 = 网格格子(D_ru = D/2),蓝点 = 开源模型。</p>
+      <div class="chart" id="iso"></div>
+      <p class="cap">网格住在左下角;开源模型散布在公式从未拟合过的广域。贴不贴等高线,对账页签逐一清算。</p>
+    </figure>
+    <figure class="fig">
+      <h3 style="margin:0 0 2px">k 幂律塌缩</h3>
+      <p class="sub">21 个高于机会线的开源模型:odds(k)/odds(100),双对数;虚线 = 斜率 γ=0.262。</p>
+      <div class="chart" id="kcol"></div>
+      <p class="cap">除以各自 100 篇处的值后,全部家族塌到同一条幂律附近——重复次数项是全数据里最硬的不变量。</p>
+    </figure>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>一、迁移量跟着俄语暴露量走——序全对,量只在原生域对</h2>
+  <figure class="fig">
+    <p class="sub">横轴:预训练+微调读过的俄语(网格 token,对数);纵轴:俄语提问正确率(每人 1,000 篇)。灰虚线:公式在三个模型大小下的预测;点径 ∝ √参数量;同家族连线。只画语料公开的 21 个模型。</p>
+    <div class="chart" id="map"></div>
+    <p class="cap">从 0.02B 到 750B 俄语、五个数量级,十个家族的排序与公式完全一致。量上分三段:小模型(小点)贴着各自的等 N 线;<b>同一俄语量下大模型向上脱离</b>(Pythia 一列 8 个点同一 x,从 0.11 爬到 0.32,公式说应原地不动;OLMo-2、OLMo-3 32B 同病);富端(SmolLM3、Apertus)落在等 N 线之下。</p>
+  </figure>
+</section>
+
+<section class="sec">
+  <h2>二、重复次数的斜率是通用的</h2>
+  <figure class="fig">
+    <p class="sub">每 ×10 篇传记,答对 odds 变成几倍。对数轴,从 ×1(重复完全无效)到 ×8(接近背诵式增长);只列迁移明显高于机会线(≥0.24)的 21 个模型,贴线模型的斜率是噪声,不画。</p>
+    <div class="chart" id="slope"></div>
+    <p class="cap">在"无效(×1)到背诵(×8)"的全量程上,21 个模型挤在 ×1.3–2.4 的一窄条里,中位 ×1.55,公式的 ×1.83 居中。训练方式、家族、语料全不同,这个旋钮落在同一个窄带——但带宽不是零:γ 折算 0.11–0.38,对公式的 0.262 有 ±50% 的散布,低正确率端大半是单次运行噪声。</p>
+  </figure>
+</section>
+
+<section class="sec">
+  <h2>三、两条通道:答案词与英文形近时,大模型有额外红利</h2>
+  <figure class="fig">
+    <p class="sub">纵轴:形近词正确率 − 真不同词正确率(@1,000 篇);横轴:俄语暴露量(对数);点径 ∝ √参数量。</p>
+    <div class="chart" id="chan"></div>
+    <p class="cap">俄语少的地方,差值随模型变大而张开(OLMo-3 32B 达 +0.32)——不需要俄语知识、只靠字形对齐就能答的题,大模型答得出;俄语多了差值归零(Apertus +0.06)。网格内两类词服从同一条公式(分词类重拟合几乎同参),这条"形近侧门"是开源大模型尺度上才出现的。闭源家族同形:Qwen3.5 4B 差 +0.12、9B +0.05。</p>
+  </figure>
+</section>
+
+<section class="sec">
+  <h2>四、找得到事实,接不上词</h2>
+  <figure class="fig">
+    <p class="sub">横轴:俄语提问+<b>英文</b>选项(考"懂没懂+找没找到事实");纵轴:俄语提问+俄语选项(再考"接不接得上俄语词");对角线 = 两者相等。34 个模型全画。</p>
+    <div class="chart" id="comp"></div>
+    <p class="cap">所有点都在对角线下方:理解与检索先到位,俄语产出是瓶颈。横轴随参数量很快爬满(Pythia 70M→12B:0.17→1.00),纵轴爬得慢得多——缺的那一截就是"把事实接到俄语词上"。</p>
+  </figure>
+</section>
+
+<section class="sec">
+  <h2>五、词汇天花板:迁移不超过基座的词汇就绪度</h2>
+  <figure class="fig">
+    <p class="sub">词汇探针:80 个"英文概念 → 十选一俄语词"词对 × 3 种问法,直接考<b>基座</b>模型(不微调),S = 答对率。横轴 S,纵轴微调后的迁移正确率(每人 1,000 篇);对角线 = 迁移恰好等于 S。点径 ∝ √参数量。</p>
+    <div class="chart" id="ceil"></div>
+    <p class="cap">没有模型实质越线(最大 +0.08):会多少词,是迁移的上限。Qwen3.5、Apertus、SmolLM3 顶着线走;其余家族按各自的折扣落在线下——词都会,事实接不上。</p>
+  </figure>
+</section>
+
+<section class="sec">
+  <h2>六、损失指纹:饥饿家族在微调里现学俄语</h2>
+  <figure class="fig">
+    <p class="sub">微调前后,模型在 200 段<b>未参与训练</b>的普通文本上的损失变化。横轴:英文损失变化;纵轴:俄语损失变化;负 = 变好。微调流里有 43M 俄语回放,和传记同流。</p>
+    <div class="chart" id="loss"></div>
+    <p class="cap">左下到右上分层:俄语饥饿的家族(Pythia、OLMo、Cerebras)俄语损失大降——微调那几小时就是它们的一次俄语补课;俄语富足的家族(Qwen、SmolLM3、Apertus)无课可补,损失持平。但补了课不等于用得上:Pythia-410M 补课幅度全场第二,迁移只有 0.16——学到词和把事实绑上词,是两回事(图五)。</p>
+  </figure>
+</section>
+
+<section class="sec">
+  <h2>数据支持的结论(与不支持的)</h2>
+  <ul class="finds">
+    <li><b>公式的序数预测零失误</b>:十个语料公开家族,谁迁移多谁少全说对,跨五个数量级的俄语量。</li>
+    <li><b>定量上公式只在原生域成立</b>(模型 ≤2B 或与网格同量级的暴露):21 个点中 11 个落在 ±0.03 内——Cerebras 六点、SmolLM2 三点、Pythia 小档、OLMo-3 7B。</li>
+    <li><b>两类系统偏差各有结构</b>:俄语饥饿的大模型偏热,且热的大头在形近词通道(图三);俄语充足的多语模型偏冷,冷集中在真不同词(SmolLM3 −0.28、Apertus −0.17)。机制归因(字形对齐能力随规模涌现;多语摊薄)是候选解释,数据尚不足以定案,如实标注。</li>
+    <li><b>现学指纹</b>(图六):俄语饥饿的家族在微调中俄语损失大降(−0.15 ~ −0.43,英文同期上升)——回放里的 43M 俄语是它们的补课;富语家族损失持平,无课可补。</li>
+    <li><b>词汇天花板</b>(图五):34 个模型无一实质超过其基座词汇就绪度 S(最大 +0.08);Qwen3.5、Apertus、SmolLM3 取等号,其余按家族折损。迁移 = 会词 × 把新事实绑上词,两个因子都可直接测。</li>
+    <li><b>理解先于产出</b>(图四):事实检索随参数量先饱和,俄语词产出滞后——与第三部分逐题看到的失败方式一致,现在跨 34 个模型成立。</li>
+  </ul>
+</section>
+
+<section class="sec">
+  <h2>边上</h2>
+  <ul class="steps note" style="font-size:13.5px">
+    <li>学习率在 0.8B 上扫过 3e-6 到 1e-4,各档统一取 3e-5。微调种子已补至 2–3 个(48 个种子 run 完赛):@1,000 篇混合列的种子间 SD 中位 0.007、最大 0.022,各家族的贴线/偏离判定远在噪声之上;大表末列给出每模型的种子数与 SD。</li>
+    <li>还在跑/排队:Cerebras-GPT 13B、Qwen2.5 14B/32B、OLMo-2 32B、Gemma-4 12B/31B;已剔除 DCLM 1B/7B(OpenLM 架构)。</li>
+    <li>俄语量计数口径:西里尔为主行的全部文本,不分载体(裁定理由见 COMPOSITIONS.md);Pile 取两种实测(缺组件镜像/全量去重)的中值。</li>
+  </ul>
+</section>
+
+</div>
+
+<div id="view-score" hidden>
+
+<section class="sec">
+  <h2>逐模型对账:公式 × 实测英文正确率 对 实测俄语迁移</h2>
+  <p class="note">每人 1,000 篇;只有语料公开、俄语量经审计的模型有预测。预测先于结果提交进仓库(git 时间戳);其后的两轮口径修正(微调流俄语、配比精审)单独存档,此图用审计后数值。</p>
+  <div class="cols" style="margin-top:12px">
+    <figure class="fig">
+      <h3 style="margin:0 0 2px">同一条公式 → 真不同词</h3>
+      <p class="sub">答案词与英文无相似(адвокат ≠ lawyer)。</p>
+      <div class="chart" id="scbD"></div>
+      <p class="cap">去掉形近侧门后,饥饿端的大模型大幅向对角线回落:OLMo-3 32B +0.06、7B −0.10;残余的热只剩 Pythia 大档与 OLMo-2;富端的冷在这列最重(SmolLM3 −0.28)。</p>
+    </figure>
+    <figure class="fig">
+      <h3 style="margin:0 0 2px">同一条公式 → 形近词</h3>
+      <p class="sub">答案词与英文同源/音译相近(инженер ≈ engineer)。</p>
+      <div class="chart" id="scbS"></div>
+      <p class="cap">同一批模型、同一条公式,这列在俄语饥饿端整体浮到对角线上方,且越大的点(大模型)浮得越高——OLMo-3 32B +0.35。公式之外的那部分,几乎都长在这列。</p>
+    </figure>
+  </div>
+  <p class="note">两图横轴同为混合公式 × 实测英文正确率——正当性:网格内按词类分别重拟合,两条定律几乎同参(γ 0.263/0.260,N_s 0.94/0.85B),即公式本身不区分词类;区分是开源大模型带来的。</p>
+
+<figure class="fig" style="margin-top:14px">
+    <h3 style="margin:0 0 2px">A zero-parameter prediction: OLMo-3 read 4.1B tokens of Russian</h3>
+    <p class="sub">Dolma 3 (5.93T tokens, public) filters web, PDF and wiki to English; the Russian that slips through measures 0.069%. Plug that and N = 7.3B into Part 3's formula — fitting nothing — to get the dashed line; the solid line is measured after fine-tuning.</p>
+    <div class="chart" id="cmpC"></div>
+    <p class="cap">The per-language reading holds the whole curve to RMSE 0.017. The formula was fitted on from-scratch models of at most 593M params, 559 GPU-hours in all; OLMo-3 7B was trained by someone else, is 12× larger, and read 500× more text. The reading of D was fixed in enru_mix before touching OLMo, and the ordering found there (per-language best, Russian-only low, total-D hopeless) reproduces here unchanged. The D→∞ reading gives 0.83–0.94 — it does not fit on this axis. OLMo-3 is short of Russian, not of parameters.</p>
+    <details class="tv">
+      <summary>Table view</summary>
+      <div class="scroll">
+      <table>
+        <thead><tr><th>Bios per person</th><th>Measured</th><th>Formula (per-language)</th><th>Formula (D → ∞)</th></tr></thead>
+        <tbody>
+          <tr><td>10</td><td>0.222</td><td>0.227</td><td>0.831</td></tr>
+          <tr><td>30</td><td>0.273</td><td>0.262</td><td>0.870</td></tr>
+          <tr><td>100</td><td>0.291</td><td>0.308</td><td>0.900</td></tr>
+          <tr><td>300</td><td>0.327</td><td>0.358</td><td>0.924</td></tr>
+          <tr><td>1,000</td><td>0.427</td><td>0.420</td><td>0.943</td></tr>
+          <tr class="fam"><td>RMSE</td><td></td><td class="hx" style="background:color-mix(in oklab, var(--heat) 18%, var(--bg))">0.017</td><td>0.587</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </details>
+  </figure>
+
+  <h3 style="margin-top:24px">逐家族:实测曲线对公式曲线</h3>
+  <figure class="fig">
+    <div class="legend"><span><i class="lg" style="border-color:var(--ol)"></i>实测(俄语提问)</span><span><i class="lg" style="border-color:var(--ink3);border-top-style:dashed"></i>公式(审计后 D_ru,× 实测 P_en)</span></div>
+    <div id="lawgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px"></div>
+    <p class="cap">每块取该家族最大的已完赛模型(另给 OLMo-3 7B 单独一块)。贴合:Cerebras、SmolLM2、OLMo-3 7B;上方脱离:Pythia、OLMo-2、OLMo-3 32B;下方:SmolLM3、Apertus。角标是 1,000 篇处的差。</p>
+  </figure>
+
+  <p class="note" style="margin-top:12px">审计:每个俄语量的出处(官方表/配置文件/实测/假设)逐条在 <span class="m">corpus_ru/COMPOSITIONS.md</span>;对账史(先验→+微调俄语→配比精审)在 <span class="m">corpus_ru/SCOREBOARD.md</span> 与 predictions*.json。</p>
+</section>
+
+</div>
+
+<div id="view-table" hidden>
+
+<section class="sec">
+  <h2>全部模型(34 个已完赛)</h2>
+  <p class="note">同一套微调与测试;数值取每人 1,000 篇。俄语量 = 预训练(实测/配置)+ 微调流俄语,网格 token;形近/不同 = 答案词与英文的关系分组;预测 = 公式 × 实测英文正确率。</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th></th><th>参数</th><th>预训练<br>文本</th><th>俄语量</th><th>微调前<br>俄语提问</th><th>微调后<br>英文提问</th><th>俄语提问</th><th>俄语提问<br>英文选项</th><th>形近词</th><th>不同词</th><th>公式<br>预测</th><th>差</th><th>种子数·<br>±SD</th></tr></thead>
+    <tbody>
+          <tr class="fam"><td>Qwen3.5 0.8B</td><td>0.8B</td><td>未公开</td><td>—</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 27%, var(--bg))">0.60</td><td>0.98</td><td>0.66</td><td>0.53</td><td>—</td><td>—</td><td>3·±0.010</td></tr>
+          <tr><td>Qwen3.5 2B</td><td>2B</td><td>未公开</td><td>—</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 33%, var(--bg))">0.70</td><td>0.99</td><td>0.73</td><td>0.67</td><td>—</td><td>—</td><td>3·±0.013</td></tr>
+          <tr><td>Qwen3.5 4B</td><td>4B</td><td>未公开</td><td>—</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 42%, var(--bg))">0.86</td><td>1.00</td><td>0.92</td><td>0.80</td><td>—</td><td>—</td><td>2·±0.019</td></tr>
+          <tr><td>Qwen3.5 9B</td><td>9B</td><td>未公开</td><td>—</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 43%, var(--bg))">0.89</td><td>0.99</td><td>0.91</td><td>0.86</td><td>—</td><td>—</td><td>—</td></tr>
+          <tr class="fam"><td>Qwen2.5 0.5B</td><td>0.5B</td><td>~18T</td><td>—</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 12%, var(--bg))">0.31</td><td>0.86</td><td>0.36</td><td>0.27</td><td>—</td><td>—</td><td>3·±0.007</td></tr>
+          <tr><td>Qwen2.5 1.5B</td><td>1.5B</td><td>~18T</td><td>—</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 18%, var(--bg))">0.42</td><td>0.87</td><td>0.48</td><td>0.37</td><td>—</td><td>—</td><td>3·±0.004</td></tr>
+          <tr><td>Qwen2.5 3B</td><td>3B</td><td>~18T</td><td>—</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 21%, var(--bg))">0.48</td><td>0.93</td><td>0.51</td><td>0.46</td><td>—</td><td>—</td><td>3·±0.016</td></tr>
+          <tr><td>Qwen2.5 7B</td><td>7.6B</td><td>~18T</td><td>—</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 33%, var(--bg))">0.69</td><td>0.98</td><td>0.69</td><td>0.69</td><td>—</td><td>—</td><td>—</td></tr>
+          <tr class="fam"><td>Gemma-4 E2B</td><td>5.1B</td><td>未公开</td><td>—</td><td>0.11</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 13%, var(--bg))">0.34</td><td>0.91</td><td>0.37</td><td>0.30</td><td>—</td><td>—</td><td>—</td></tr>
+          <tr><td>Gemma-4 E4B</td><td>7.9B</td><td>未公开</td><td>—</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 15%, var(--bg))">0.37</td><td>0.97</td><td>0.42</td><td>0.31</td><td>—</td><td>—</td><td>—</td></tr>
+          <tr class="fam"><td>OLMo-3 7B</td><td>7.3B</td><td>6.1T</td><td>4.03B</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 18%, var(--bg))">0.43</td><td>0.90</td><td>0.54</td><td>0.31</td><td>0.42</td><td>+0.01</td><td>3·±0.014</td></tr>
+          <tr><td>OLMo-3 32B</td><td>32.2B</td><td>5.5T</td><td>3.72B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 29%, var(--bg))">0.62</td><td>0.94</td><td>0.78</td><td>0.46</td><td>0.41</td><td>+0.21</td><td>—</td></tr>
+          <tr class="fam"><td>OLMo-2 1B</td><td>1.5B</td><td>4T</td><td>0.63B</td><td>0.09</td><td>0.99</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 8%, var(--bg))">0.25</td><td>0.83</td><td>0.27</td><td>0.22</td><td>0.17</td><td>+0.08</td><td>3·±0.011</td></tr>
+          <tr><td>OLMo-2 7B</td><td>7.3B</td><td>4T</td><td>0.63B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 21%, var(--bg))">0.48</td><td>0.97</td><td>0.54</td><td>0.41</td><td>0.17</td><td>+0.30</td><td>2·±0.008</td></tr>
+          <tr><td>OLMo-2 13B</td><td>13.7B</td><td>5T</td><td>0.80B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 21%, var(--bg))">0.48</td><td>0.97</td><td>0.58</td><td>0.36</td><td>0.19</td><td>+0.28</td><td>—</td></tr>
+          <tr class="fam"><td>Pythia 70M</td><td>0.10B</td><td>0.3T</td><td>0.29B</td><td>0.10</td><td>0.46</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 1%, var(--bg))">0.11</td><td>0.17</td><td>0.11</td><td>0.12</td><td>0.11</td><td>+0.00</td><td>3·±0.022</td></tr>
+          <tr><td>Pythia 160M</td><td>0.16B</td><td>0.3T</td><td>0.29B</td><td>0.10</td><td>0.80</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 2%, var(--bg))">0.14</td><td>0.38</td><td>0.14</td><td>0.13</td><td>0.13</td><td>+0.01</td><td>3·±0.008</td></tr>
+          <tr><td>Pythia 410M</td><td>0.41B</td><td>0.3T</td><td>0.29B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 4%, var(--bg))">0.16</td><td>0.89</td><td>0.17</td><td>0.16</td><td>0.14</td><td>+0.03</td><td>3·±0.006</td></tr>
+          <tr><td>Pythia 1B</td><td>1.0B</td><td>0.3T</td><td>0.29B</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 3%, var(--bg))">0.16</td><td>0.77</td><td>0.18</td><td>0.14</td><td>0.14</td><td>+0.02</td><td>3·±0.003</td></tr>
+          <tr><td>Pythia 1.4B</td><td>1.4B</td><td>0.3T</td><td>0.29B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 5%, var(--bg))">0.19</td><td>0.83</td><td>0.24</td><td>0.15</td><td>0.14</td><td>+0.06</td><td>3·±0.013</td></tr>
+          <tr><td>Pythia 2.8B</td><td>2.8B</td><td>0.3T</td><td>0.29B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 8%, var(--bg))">0.24</td><td>0.91</td><td>0.26</td><td>0.22</td><td>0.14</td><td>+0.10</td><td>3·±0.007</td></tr>
+          <tr><td>Pythia 6.9B</td><td>6.9B</td><td>0.3T</td><td>0.29B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 12%, var(--bg))">0.31</td><td>0.98</td><td>0.33</td><td>0.28</td><td>0.14</td><td>+0.17</td><td>2·±0.026</td></tr>
+          <tr><td>Pythia 12B</td><td>11.9B</td><td>0.3T</td><td>0.29B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 12%, var(--bg))">0.32</td><td>1.00</td><td>0.38</td><td>0.27</td><td>0.14</td><td>+0.19</td><td>—</td></tr>
+          <tr class="fam"><td>Cerebras 111M</td><td>0.11B</td><td>2.2B</td><td>0.02B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 1%, var(--bg))">0.11</td><td>0.29</td><td>0.13</td><td>0.09</td><td>0.10</td><td>+0.01</td><td>3·±0.004</td></tr>
+          <tr><td>Cerebras 256M</td><td>0.26B</td><td>5.1B</td><td>0.03B</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 0%, var(--bg))">0.09</td><td>0.32</td><td>0.09</td><td>0.09</td><td>0.10</td><td>-0.01</td><td>3·±0.005</td></tr>
+          <tr><td>Cerebras 590M</td><td>0.59B</td><td>12B</td><td>0.03B</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 0%, var(--bg))">0.10</td><td>0.37</td><td>0.11</td><td>0.10</td><td>0.10</td><td>-0.00</td><td>3·±0.007</td></tr>
+          <tr><td>Cerebras 1.3B</td><td>1.3B</td><td>26B</td><td>0.04B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 1%, var(--bg))">0.12</td><td>0.61</td><td>0.12</td><td>0.13</td><td>0.10</td><td>+0.02</td><td>3·±0.007</td></tr>
+          <tr><td>Cerebras 2.7B</td><td>2.7B</td><td>53B</td><td>0.06B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 0%, var(--bg))">0.10</td><td>0.68</td><td>0.10</td><td>0.09</td><td>0.11</td><td>-0.01</td><td>3·±0.006</td></tr>
+          <tr><td>Cerebras 6.7B</td><td>6.7B</td><td>133B</td><td>0.13B</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 2%, var(--bg))">0.14</td><td>0.89</td><td>0.13</td><td>0.14</td><td>0.12</td><td>+0.02</td><td>2·±0.005</td></tr>
+          <tr><td>Cerebras 13B</td><td>13B</td><td>257B</td><td>0.22B</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 1%, var(--bg))">0.12</td><td>0.84</td><td>0.11</td><td>0.13</td><td>0.13</td><td>-0.01</td><td>—</td></tr>
+          <tr class="fam"><td>SmolLM2 135M</td><td>0.13B</td><td>2T</td><td>0.17B</td><td>0.10</td><td>0.96</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 0%, var(--bg))">0.09</td><td>0.28</td><td>0.12</td><td>0.07</td><td>0.12</td><td>-0.03</td><td>3·±0.006</td></tr>
+          <tr><td>SmolLM2 360M</td><td>0.36B</td><td>4T</td><td>0.32B</td><td>0.08</td><td>0.99</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 1%, var(--bg))">0.12</td><td>0.28</td><td>0.15</td><td>0.09</td><td>0.14</td><td>-0.01</td><td>3·±0.002</td></tr>
+          <tr><td>SmolLM2 1.7B</td><td>1.7B</td><td>11T</td><td>0.83B</td><td>0.10</td><td>0.97</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 4%, var(--bg))">0.17</td><td>0.56</td><td>0.19</td><td>0.15</td><td>0.19</td><td>-0.02</td><td>3·±0.007</td></tr>
+          <tr class="fam"><td>SmolLM3 3B</td><td>3.1B</td><td>11.2T</td><td>82B</td><td>0.09</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 30%, var(--bg))">0.65</td><td>0.97</td><td>0.74</td><td>0.54</td><td>0.82</td><td>-0.18</td><td>3·±0.013</td></tr>
+          <tr class="fam"><td>Apertus 8B</td><td>8.1B</td><td>15T</td><td>750B</td><td>0.10</td><td>1.00</td><td class="hx" style="background:color-mix(in oklab, var(--heat) 39%, var(--bg))">0.80</td><td>0.93</td><td>0.83</td><td>0.77</td><td>0.94</td><td>-0.14</td><td>2·±0.007</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note" style="margin-top:12px">还在跑/排队:Cerebras-GPT 13B、Qwen2.5 14B/32B、Gemma-4 12B;已撤回排队的 32B 级三件;已剔除:DCLM 1B/7B(OpenLM 架构)。</p>
+
+  <h3 style="margin-top:28px">通道 × 传记数:每家族最大的模型</h3>
+  <figure class="fig">
+    <div class="legend"><span><i class="lg" style="border-color:var(--qw3)"></i>真不同词</span><span><i class="lg" style="border-color:var(--ol)"></i>形近词(含介于)</span></div>
+    <div id="kgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px"></div>
+    <p class="cap">两线的间距 = 形近侧门的大小。俄语饥饿的大模型(OLMo-3 32B、OLMo-2 13B、Pythia 12B)间距大且随传记数张开;俄语充足的(Qwen3.5/2.5、Apertus)两线并行几乎重合;贴机会线的家族(Cerebras、SmolLM2)两线都躺平。全部 34 个模型的数值在下表。</p>
+  </figure>
+
+  <h3 style="margin-top:28px">通道 × 传记数全表</h3>
+  <p class="note">俄语提问俄语选项,按答案词类与每人传记数拆开;形近含"介于"类(n=510/格),真不同 n=490/格,单格 ±2σ ≈ ±0.027。</p>
+  <div class="scroll">
+  <table>
+    <thead>
+      <tr><th></th><th colspan="5" class="grp">形近词 10→1,000 篇</th><th colspan="5" class="grp">真不同词 10→1,000 篇</th></tr>
+      <tr><th></th><th>10</th><th>30</th><th>100</th><th>300</th><th>1,000</th><th>10</th><th>30</th><th>100</th><th>300</th><th>1,000</th></tr>
+    </thead>
+    <tbody>
+            <tr class="fam"><td>Qwen3.5 0.8B</td><td>.38</td><td>.53</td><td>.59</td><td>.59</td><td>.66</td><td>.44</td><td>.47</td><td>.52</td><td>.52</td><td>.53</td></tr>
+            <tr><td>Qwen3.5 2B</td><td>.54</td><td>.68</td><td>.73</td><td>.73</td><td>.73</td><td>.59</td><td>.62</td><td>.68</td><td>.65</td><td>.67</td></tr>
+            <tr><td>Qwen3.5 4B</td><td>.70</td><td>.81</td><td>.83</td><td>.86</td><td>.92</td><td>.67</td><td>.75</td><td>.79</td><td>.83</td><td>.80</td></tr>
+            <tr><td>Qwen3.5 9B</td><td>.75</td><td>.87</td><td>.91</td><td>.89</td><td>.91</td><td>.79</td><td>.87</td><td>.85</td><td>.88</td><td>.86</td></tr>
+            <tr class="fam"><td>Qwen2.5 0.5B</td><td>.21</td><td>.27</td><td>.27</td><td>.28</td><td>.36</td><td>.24</td><td>.21</td><td>.28</td><td>.27</td><td>.27</td></tr>
+            <tr><td>Qwen2.5 1.5B</td><td>.30</td><td>.37</td><td>.43</td><td>.44</td><td>.48</td><td>.29</td><td>.32</td><td>.36</td><td>.39</td><td>.37</td></tr>
+            <tr><td>Qwen2.5 3B</td><td>.32</td><td>.39</td><td>.46</td><td>.45</td><td>.51</td><td>.36</td><td>.38</td><td>.42</td><td>.47</td><td>.46</td></tr>
+            <tr><td>Qwen2.5 7B</td><td>.55</td><td>.58</td><td>.62</td><td>.65</td><td>.69</td><td>.61</td><td>.65</td><td>.69</td><td>.71</td><td>.69</td></tr>
+            <tr class="fam"><td>Gemma-4 E2B</td><td>.18</td><td>.21</td><td>.28</td><td>.30</td><td>.37</td><td>.20</td><td>.22</td><td>.23</td><td>.29</td><td>.30</td></tr>
+            <tr><td>Gemma-4 E4B</td><td>.25</td><td>.28</td><td>.31</td><td>.33</td><td>.42</td><td>.25</td><td>.27</td><td>.30</td><td>.27</td><td>.31</td></tr>
+            <tr class="fam"><td>OLMo-3 7B</td><td>.26</td><td>.31</td><td>.34</td><td>.40</td><td>.54</td><td>.18</td><td>.23</td><td>.24</td><td>.25</td><td>.31</td></tr>
+            <tr><td>OLMo-3 32B</td><td>.41</td><td>.54</td><td>.62</td><td>.66</td><td>.78</td><td>.29</td><td>.34</td><td>.35</td><td>.39</td><td>.46</td></tr>
+            <tr class="fam"><td>OLMo-2 1B</td><td>.15</td><td>.21</td><td>.22</td><td>.21</td><td>.27</td><td>.15</td><td>.16</td><td>.16</td><td>.22</td><td>.22</td></tr>
+            <tr><td>OLMo-2 7B</td><td>.32</td><td>.35</td><td>.49</td><td>.51</td><td>.54</td><td>.25</td><td>.31</td><td>.37</td><td>.35</td><td>.41</td></tr>
+            <tr><td>OLMo-2 13B</td><td>.23</td><td>.33</td><td>.40</td><td>.48</td><td>.58</td><td>.20</td><td>.21</td><td>.30</td><td>.31</td><td>.36</td></tr>
+            <tr class="fam"><td>Pythia 70M</td><td>.12</td><td>.07</td><td>.09</td><td>.09</td><td>.11</td><td>.15</td><td>.09</td><td>.12</td><td>.09</td><td>.12</td></tr>
+            <tr><td>Pythia 160M</td><td>.07</td><td>.08</td><td>.10</td><td>.10</td><td>.14</td><td>.08</td><td>.09</td><td>.10</td><td>.13</td><td>.13</td></tr>
+            <tr><td>Pythia 410M</td><td>.16</td><td>.12</td><td>.19</td><td>.17</td><td>.17</td><td>.12</td><td>.13</td><td>.15</td><td>.14</td><td>.16</td></tr>
+            <tr><td>Pythia 1B</td><td>.17</td><td>.17</td><td>.20</td><td>.21</td><td>.18</td><td>.13</td><td>.13</td><td>.14</td><td>.14</td><td>.14</td></tr>
+            <tr><td>Pythia 1.4B</td><td>.19</td><td>.15</td><td>.24</td><td>.22</td><td>.24</td><td>.15</td><td>.14</td><td>.12</td><td>.14</td><td>.15</td></tr>
+            <tr><td>Pythia 2.8B</td><td>.16</td><td>.19</td><td>.20</td><td>.26</td><td>.26</td><td>.10</td><td>.16</td><td>.20</td><td>.20</td><td>.22</td></tr>
+            <tr><td>Pythia 6.9B</td><td>.23</td><td>.26</td><td>.29</td><td>.33</td><td>.33</td><td>.20</td><td>.19</td><td>.27</td><td>.23</td><td>.28</td></tr>
+            <tr><td>Pythia 12B</td><td>.20</td><td>.28</td><td>.26</td><td>.30</td><td>.38</td><td>.25</td><td>.23</td><td>.26</td><td>.23</td><td>.27</td></tr>
+            <tr class="fam"><td>Cerebras 111M</td><td>.11</td><td>.07</td><td>.11</td><td>.09</td><td>.13</td><td>.08</td><td>.08</td><td>.11</td><td>.08</td><td>.09</td></tr>
+            <tr><td>Cerebras 256M</td><td>.11</td><td>.09</td><td>.13</td><td>.11</td><td>.09</td><td>.08</td><td>.12</td><td>.11</td><td>.09</td><td>.09</td></tr>
+            <tr><td>Cerebras 590M</td><td>.09</td><td>.09</td><td>.09</td><td>.12</td><td>.11</td><td>.10</td><td>.11</td><td>.14</td><td>.12</td><td>.10</td></tr>
+            <tr><td>Cerebras 1.3B</td><td>.14</td><td>.09</td><td>.11</td><td>.12</td><td>.12</td><td>.11</td><td>.09</td><td>.11</td><td>.10</td><td>.13</td></tr>
+            <tr><td>Cerebras 2.7B</td><td>.14</td><td>.09</td><td>.12</td><td>.12</td><td>.10</td><td>.09</td><td>.09</td><td>.08</td><td>.11</td><td>.09</td></tr>
+            <tr><td>Cerebras 6.7B</td><td>.14</td><td>.09</td><td>.14</td><td>.12</td><td>.13</td><td>.09</td><td>.12</td><td>.12</td><td>.13</td><td>.14</td></tr>
+            <tr><td>Cerebras 13B</td><td>.13</td><td>.10</td><td>.11</td><td>.09</td><td>.11</td><td>.10</td><td>.10</td><td>.15</td><td>.13</td><td>.13</td></tr>
+            <tr class="fam"><td>SmolLM2 135M</td><td>.08</td><td>.09</td><td>.09</td><td>.10</td><td>.12</td><td>.11</td><td>.11</td><td>.12</td><td>.09</td><td>.07</td></tr>
+            <tr><td>SmolLM2 360M</td><td>.10</td><td>.14</td><td>.12</td><td>.15</td><td>.15</td><td>.11</td><td>.10</td><td>.12</td><td>.11</td><td>.09</td></tr>
+            <tr><td>SmolLM2 1.7B</td><td>.10</td><td>.13</td><td>.17</td><td>.18</td><td>.19</td><td>.12</td><td>.12</td><td>.15</td><td>.12</td><td>.15</td></tr>
+            <tr class="fam"><td>SmolLM3 3B</td><td>.48</td><td>.61</td><td>.68</td><td>.71</td><td>.74</td><td>.41</td><td>.44</td><td>.48</td><td>.59</td><td>.54</td></tr>
+            <tr class="fam"><td>Apertus 8B</td><td>.47</td><td>.59</td><td>.67</td><td>.72</td><td>.83</td><td>.46</td><td>.51</td><td>.67</td><td>.70</td><td>.77</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+</div>
+
+<footer class="foot">更新于 2026-12-24 · 多种子(2–3)· 论文第四部分的数据页</footer>
+
+</div>
+<div id="tip" role="presentation"></div>
+<script>
+var DATA=[{"fam":"Qwen3.5","run":"qwen3.5-0.8b","lab":"0.8B","nseed":3,"sd":0.01,"dl":[0.117,-0.052],"N":0.8,"closed":1,"ntext":"0.8B","dtext":"未公开","simt":[0.38,0.527,0.59,0.588,0.663],"difft":[0.443,0.467,0.52,0.518,0.533],"ru":[0.411,0.498,0.556,0.554,0.599],"en":1.0,"opt":0.98,"ctrl":0.087,"before":0.091,"slope":1.54,"sim":0.663,"diff":0.533,"S":0.65},{"fam":"Qwen3.5","run":"qwen3.5-2b","lab":"2B","nseed":3,"sd":0.013,"dl":[0.181,0.014],"N":2,"closed":1,"ntext":"2B","dtext":"未公开","simt":[0.539,0.682,0.733,0.735,0.731],"difft":[0.588,0.622,0.68,0.653,0.673],"ru":[0.563,0.653,0.707,0.695,0.703],"en":1.0,"opt":0.986,"ctrl":0.099,"before":0.103,"slope":1.38,"sim":0.731,"diff":0.673,"S":0.767},{"fam":"Qwen3.5","run":"qwen3.5-4b","lab":"4B","nseed":2,"sd":0.019,"dl":[0.204,0.065],"N":4,"closed":1,"ntext":"4B","dtext":"未公开","simt":[0.702,0.808,0.833,0.865,0.916],"difft":[0.665,0.747,0.788,0.835,0.796],"ru":[0.684,0.778,0.811,0.85,0.857],"en":1.0,"opt":0.996,"ctrl":0.1,"before":0.104,"slope":1.69,"sim":0.916,"diff":0.796,"S":0.783},{"fam":"Qwen3.5","run":"qwen3.5-9b","lab":"9B","nseed":1,"sd":null,"dl":[0.153,0.067],"N":9,"closed":1,"ntext":"9B","dtext":"未公开","simt":[0.753,0.867,0.906,0.894,0.912],"difft":[0.794,0.867,0.853,0.878,0.863],"ru":[0.773,0.867,0.88,0.886,0.888],"en":1.0,"opt":0.994,"ctrl":0.11,"before":0.09,"slope":1.54,"sim":0.912,"diff":0.863,"S":0.796},{"fam":"Qwen2.5","run":"qwen2.5-0.5b","lab":"0.5B","nseed":3,"sd":0.007,"dl":[0.14,-0.106],"N":0.49,"closed":1,"ntext":"0.5B","dtext":"~18T","simt":[0.21,0.265,0.267,0.282,0.359],"difft":[0.243,0.212,0.284,0.269,0.265],"ru":[0.226,0.239,0.275,0.276,0.313],"en":1.0,"opt":0.86,"ctrl":0.102,"before":0.085,"slope":1.38,"sim":0.359,"diff":0.265,"S":0.633},{"fam":"Qwen2.5","run":"qwen2.5-1.5b","lab":"1.5B","nseed":3,"sd":0.004,"dl":[0.06,-0.031],"N":1.54,"closed":1,"ntext":"1.5B","dtext":"~18T","simt":[0.302,0.373,0.429,0.441,0.48],"difft":[0.288,0.318,0.357,0.39,0.367],"ru":[0.295,0.346,0.394,0.416,0.425],"en":1.0,"opt":0.866,"ctrl":0.109,"before":0.099,"slope":1.43,"sim":0.48,"diff":0.367,"S":0.758},{"fam":"Qwen2.5","run":"qwen2.5-3b","lab":"3B","nseed":3,"sd":0.016,"dl":[0.062,-0.004],"N":3.09,"closed":1,"ntext":"3B","dtext":"~18T","simt":[0.322,0.392,0.455,0.447,0.508],"difft":[0.365,0.384,0.42,0.473,0.461],"ru":[0.343,0.388,0.438,0.46,0.485],"en":1.0,"opt":0.93,"ctrl":0.096,"before":0.099,"slope":1.42,"sim":0.508,"diff":0.461,"S":0.5},{"fam":"Qwen2.5","run":"qwen2.5-7b","lab":"7B","nseed":1,"sd":null,"dl":[0.161,0.032],"N":7.62,"closed":1,"ntext":"7.6B","dtext":"~18T","simt":[0.545,0.576,0.62,0.649,0.686],"difft":[0.61,0.653,0.692,0.71,0.694],"ru":[0.577,0.614,0.655,0.679,0.69],"en":1.0,"opt":0.982,"ctrl":0.107,"before":0.102,"slope":1.3,"sim":0.686,"diff":0.694,"S":0.825},{"fam":"Gemma-4","run":"gemma4-e2b","lab":"E2B","nseed":1,"sd":null,"dl":null,"N":2,"closed":1,"ntext":"5.1B","dtext":"未公开","simt":[0.18,0.214,0.284,0.296,0.367],"difft":[0.2,0.22,0.227,0.292,0.304],"ru":[0.19,0.217,0.256,0.294,0.336],"en":1.0,"opt":0.914,"ctrl":0.11,"before":0.108,"slope":1.79,"sim":0.367,"diff":0.304,"S":0.887},{"fam":"Gemma-4","run":"gemma4-e4b","lab":"E4B","nseed":1,"sd":null,"dl":null,"N":4,"closed":1,"ntext":"7.9B","dtext":"未公开","simt":[0.253,0.282,0.308,0.331,0.416],"difft":[0.247,0.265,0.296,0.265,0.314],"ru":[0.25,0.274,0.302,0.299,0.366],"en":1.0,"opt":0.966,"ctrl":0.092,"before":0.099,"slope":1.45,"sim":0.416,"diff":0.314,"S":0.863},{"fam":"OLMo-3","run":"olmo3-7b","lab":"7B","nseed":3,"sd":0.014,"dl":[0.025,-0.247],"N":7.3,"closed":0,"ntext":"7.3B","dtext":"6.1T","simt":[0.259,0.312,0.339,0.404,0.541],"difft":[0.184,0.233,0.241,0.247,0.308],"ru":[0.222,0.273,0.291,0.327,0.427],"en":1.0,"opt":0.898,"ctrl":0.102,"before":0.088,"slope":1.91,"sim":0.541,"diff":0.308,"dru":4.028,"law":0.422,"S":0.675},{"fam":"OLMo-3","run":"olmo3-32b","lab":"32B","nseed":1,"sd":null,"dl":[0.041,-0.146],"N":32.23,"closed":0,"ntext":"32.2B","dtext":"5.5T","simt":[0.414,0.541,0.62,0.657,0.775],"difft":[0.292,0.339,0.347,0.388,0.455],"ru":[0.354,0.442,0.486,0.525,0.618],"en":1.0,"opt":0.942,"ctrl":0.084,"before":0.104,"slope":1.86,"sim":0.775,"diff":0.455,"dru":3.718,"law":0.411,"S":0.821},{"fam":"OLMo-2","run":"olmo2-1b","lab":"1B","nseed":3,"sd":0.011,"dl":[-0.209,-0.427],"N":1.48,"closed":0,"ntext":"1.5B","dtext":"4T","simt":[0.149,0.206,0.218,0.21,0.269],"difft":[0.151,0.161,0.157,0.216,0.224],"ru":[0.15,0.184,0.188,0.213,0.247],"en":0.994,"opt":0.83,"ctrl":0.105,"before":0.088,"slope":1.82,"sim":0.269,"diff":0.224,"dru":0.629,"law":0.172,"S":0.625},{"fam":"OLMo-2","run":"olmo2-7b","lab":"7B","nseed":2,"sd":0.008,"dl":[-0.185,-0.348],"N":7.3,"closed":0,"ntext":"7.3B","dtext":"4T","simt":[0.316,0.353,0.49,0.51,0.535],"difft":[0.247,0.306,0.367,0.353,0.414],"ru":[0.282,0.33,0.43,0.433,0.476],"en":1.0,"opt":0.966,"ctrl":0.094,"before":0.105,"slope":1.68,"sim":0.535,"diff":0.414,"dru":0.629,"law":0.174,"S":0.812},{"fam":"OLMo-2","run":"olmo2-13b","lab":"13B","nseed":1,"sd":null,"dl":[-0.234,-0.3],"N":13.72,"closed":0,"ntext":"13.7B","dtext":"5T","simt":[0.229,0.329,0.398,0.48,0.584],"difft":[0.196,0.214,0.302,0.314,0.363],"ru":[0.213,0.273,0.351,0.399,0.476],"en":1.0,"opt":0.97,"ctrl":0.09,"before":0.102,"slope":2.24,"sim":0.584,"diff":0.363,"dru":0.795,"law":0.192,"S":0.829},{"fam":"Pythia","run":"pythia-70m","lab":"70M","nseed":3,"sd":0.022,"dl":null,"N":0.096,"closed":0,"ntext":"0.10B","dtext":"0.3T","simt":[0.118,0.071,0.088,0.09,0.106],"difft":[0.149,0.086,0.124,0.094,0.12],"ru":[0.133,0.078,0.106,0.092,0.113],"en":0.462,"opt":0.168,"ctrl":0.093,"before":0.103,"slope":0.62,"sim":0.106,"diff":0.12,"dru":0.29,"law":0.112,"S":0.092},{"fam":"Pythia","run":"pythia-160m","lab":"160M","nseed":3,"sd":0.008,"dl":[-0.26,-0.58],"N":0.213,"closed":0,"ntext":"0.16B","dtext":"0.3T","simt":[0.075,0.078,0.098,0.098,0.137],"difft":[0.076,0.092,0.104,0.127,0.133],"ru":[0.075,0.085,0.101,0.112,0.135],"en":0.802,"opt":0.382,"ctrl":0.102,"before":0.102,"slope":4.26,"sim":0.137,"diff":0.133,"dru":0.29,"law":0.126,"S":0.117},{"fam":"Pythia","run":"pythia-410m","lab":"410M","nseed":3,"sd":0.006,"dl":[0.057,-0.387],"N":0.506,"closed":0,"ntext":"0.41B","dtext":"0.3T","simt":[0.157,0.122,0.194,0.169,0.167],"difft":[0.122,0.129,0.151,0.135,0.159],"ru":[0.14,0.125,0.173,0.152,0.163],"en":1.0,"opt":0.888,"ctrl":0.094,"before":0.098,"slope":1.27,"sim":0.167,"diff":0.159,"dru":0.29,"law":0.135,"S":0.233},{"fam":"Pythia","run":"pythia-1b","lab":"1B","nseed":3,"sd":0.003,"dl":[0.077,-0.334],"N":1.08,"closed":0,"ntext":"1.0B","dtext":"0.3T","simt":[0.169,0.167,0.196,0.214,0.178],"difft":[0.127,0.131,0.145,0.141,0.141],"ru":[0.148,0.149,0.171,0.178,0.16],"en":1.0,"opt":0.774,"ctrl":0.095,"before":0.089,"slope":1.13,"sim":0.178,"diff":0.141,"dru":0.29,"law":0.135,"S":0.35},{"fam":"Pythia","run":"pythia-1.4b","lab":"1.4B","nseed":3,"sd":0.013,"dl":[0.09,-0.309],"N":1.52,"closed":0,"ntext":"1.4B","dtext":"0.3T","simt":[0.186,0.151,0.243,0.222,0.237],"difft":[0.149,0.135,0.124,0.143,0.147],"ru":[0.168,0.143,0.185,0.183,0.193],"en":1.0,"opt":0.828,"ctrl":0.116,"before":0.096,"slope":1.19,"sim":0.237,"diff":0.147,"dru":0.29,"law":0.135,"S":0.45},{"fam":"Pythia","run":"pythia-2.8b","lab":"2.8B","nseed":3,"sd":0.007,"dl":[0.098,-0.27],"N":2.91,"closed":0,"ntext":"2.8B","dtext":"0.3T","simt":[0.157,0.188,0.204,0.259,0.261],"difft":[0.1,0.159,0.198,0.2,0.22],"ru":[0.129,0.174,0.201,0.23,0.241],"en":1.0,"opt":0.906,"ctrl":0.115,"before":0.101,"slope":2.36,"sim":0.261,"diff":0.22,"dru":0.29,"law":0.136,"S":0.596},{"fam":"Pythia","run":"pythia-6.9b","lab":"6.9B","nseed":2,"sd":0.026,"dl":[0.097,-0.237],"N":6.99,"closed":0,"ntext":"6.9B","dtext":"0.3T","simt":[0.229,0.259,0.29,0.327,0.333],"difft":[0.198,0.186,0.267,0.227,0.284],"ru":[0.214,0.223,0.279,0.278,0.309],"en":1.0,"opt":0.98,"ctrl":0.096,"before":0.103,"slope":1.44,"sim":0.333,"diff":0.284,"dru":0.29,"law":0.136,"S":0.621},{"fam":"Pythia","run":"pythia-12b","lab":"12B","nseed":1,"sd":null,"dl":[0.099,-0.216],"N":12.0,"closed":0,"ntext":"11.9B","dtext":"0.3T","simt":[0.196,0.284,0.263,0.304,0.376],"difft":[0.247,0.227,0.255,0.227,0.269],"ru":[0.221,0.256,0.259,0.266,0.324],"en":1.0,"opt":0.996,"ctrl":0.081,"before":0.1,"slope":1.46,"sim":0.376,"diff":0.269,"dru":0.29,"law":0.136,"S":0.7},{"fam":"Cerebras","run":"cerebras-111m","lab":"111M","nseed":3,"sd":0.004,"dl":[0.039,-0.418],"N":0.111,"closed":0,"ntext":"0.11B","dtext":"2.2B","simt":[0.106,0.073,0.108,0.092,0.131],"difft":[0.078,0.084,0.114,0.08,0.094],"ru":[0.092,0.078,0.111,0.086,0.113],"en":1.0,"opt":0.294,"ctrl":0.101,"before":0.104,"slope":2.57,"sim":0.131,"diff":0.094,"dru":0.023,"law":0.103,"S":0.087},{"fam":"Cerebras","run":"cerebras-256m","lab":"256M","nseed":3,"sd":0.005,"dl":[0.035,-0.318],"N":0.26,"closed":0,"ntext":"0.26B","dtext":"5.1B","simt":[0.11,0.092,0.127,0.11,0.094],"difft":[0.082,0.118,0.112,0.086,0.09],"ru":[0.096,0.105,0.12,0.098,0.092],"en":1.0,"opt":0.318,"ctrl":0.1,"before":0.085,"slope":1.0,"sim":0.094,"diff":0.09,"dru":0.025,"law":0.103,"S":0.104},{"fam":"Cerebras","run":"cerebras-590m","lab":"590M","nseed":3,"sd":0.007,"dl":[0.088,-0.283],"N":0.59,"closed":0,"ntext":"0.59B","dtext":"12B","simt":[0.088,0.094,0.092,0.118,0.11],"difft":[0.1,0.112,0.137,0.122,0.096],"ru":[0.094,0.103,0.114,0.12,0.103],"en":1.0,"opt":0.374,"ctrl":0.102,"before":0.09,"slope":1.23,"sim":0.11,"diff":0.096,"dru":0.03,"law":0.104,"S":0.096},{"fam":"Cerebras","run":"cerebras-1.3b","lab":"1.3B","nseed":3,"sd":0.007,"dl":[0.088,-0.225],"N":1.32,"closed":0,"ntext":"1.3B","dtext":"26B","simt":[0.145,0.092,0.108,0.125,0.122],"difft":[0.114,0.088,0.106,0.1,0.127],"ru":[0.13,0.09,0.107,0.113,0.124],"en":1.0,"opt":0.61,"ctrl":0.092,"before":0.099,"slope":0.89,"sim":0.122,"diff":0.127,"dru":0.042,"law":0.105,"S":0.1},{"fam":"Cerebras","run":"cerebras-2.7b","lab":"2.7B","nseed":3,"sd":0.006,"dl":[0.09,-0.193],"N":2.65,"closed":0,"ntext":"2.7B","dtext":"53B","simt":[0.145,0.086,0.122,0.125,0.104],"difft":[0.092,0.086,0.078,0.106,0.09],"ru":[0.119,0.086,0.1,0.116,0.097],"en":1.0,"opt":0.676,"ctrl":0.107,"before":0.102,"slope":0.32,"sim":0.104,"diff":0.09,"dru":0.063,"law":0.108,"S":0.233},{"fam":"Cerebras","run":"cerebras-6.7b","lab":"6.7B","nseed":2,"sd":0.005,"dl":[0.134,-0.14],"N":6.66,"closed":0,"ntext":"6.7B","dtext":"133B","simt":[0.143,0.088,0.139,0.116,0.131],"difft":[0.09,0.12,0.124,0.133,0.139],"ru":[0.117,0.104,0.132,0.124,0.135],"en":1.0,"opt":0.892,"ctrl":0.096,"before":0.093,"slope":1.45,"sim":0.131,"diff":0.139,"dru":0.126,"law":0.116,"S":0.492},{"fam":"Cerebras","run":"cerebras-13b","lab":"13B","nseed":1,"sd":null,"dl":[0.033,-0.189],"N":12.85,"closed":0,"ntext":"13B","dtext":"257B","simt":[0.133,0.102,0.106,0.092,0.112],"difft":[0.102,0.1,0.149,0.129,0.129],"ru":[0.118,0.101,0.127,0.11,0.12],"en":1.0,"opt":0.844,"ctrl":0.097,"before":0.091,"slope":1.06,"sim":0.112,"diff":0.129,"dru":0.224,"law":0.128,"S":0.567},{"fam":"SmolLM2","run":"smollm2-135m","lab":"135M","nseed":3,"sd":0.006,"dl":[0.006,-0.264],"N":0.135,"closed":0,"ntext":"0.13B","dtext":"2T","simt":[0.084,0.094,0.092,0.1,0.116],"difft":[0.112,0.114,0.12,0.094,0.067],"ru":[0.098,0.104,0.106,0.097,0.092],"en":0.962,"opt":0.282,"ctrl":0.086,"before":0.097,"slope":1.0,"sim":0.116,"diff":0.067,"dru":0.171,"law":0.119,"S":0.217},{"fam":"SmolLM2","run":"smollm2-360m","lab":"360M","nseed":3,"sd":0.002,"dl":[-0.002,-0.245],"N":0.36,"closed":0,"ntext":"0.36B","dtext":"4T","simt":[0.104,0.145,0.125,0.149,0.155],"difft":[0.114,0.102,0.118,0.108,0.09],"ru":[0.109,0.124,0.122,0.129,0.123],"en":0.99,"opt":0.284,"ctrl":0.091,"before":0.081,"slope":1.61,"sim":0.155,"diff":0.09,"dru":0.318,"law":0.137,"S":0.35},{"fam":"SmolLM2","run":"smollm2-1.7b","lab":"1.7B","nseed":3,"sd":0.007,"dl":[0.033,-0.186],"N":1.71,"closed":0,"ntext":"1.7B","dtext":"11T","simt":[0.104,0.129,0.169,0.18,0.192],"difft":[0.122,0.122,0.147,0.116,0.149],"ru":[0.113,0.126,0.158,0.149,0.171],"en":0.972,"opt":0.558,"ctrl":0.096,"before":0.101,"slope":2.42,"sim":0.192,"diff":0.149,"dru":0.833,"law":0.19,"S":0.579},{"fam":"SmolLM3","run":"smollm3-3b","lab":"3B","nseed":3,"sd":0.013,"dl":[0.046,0.018],"N":3.08,"closed":0,"ntext":"3.1B","dtext":"11.2T","simt":[0.478,0.612,0.682,0.712,0.745],"difft":[0.408,0.437,0.48,0.588,0.541],"ru":[0.444,0.526,0.583,0.651,0.645],"en":1.0,"opt":0.972,"ctrl":0.108,"before":0.085,"slope":1.58,"sim":0.745,"diff":0.541,"dru":82.446,"law":0.823,"S":0.596},{"fam":"Apertus","run":"apertus-8b","lab":"8B","nseed":2,"sd":0.007,"dl":[0.009,0.009],"N":8.05,"closed":0,"ntext":"8.1B","dtext":"15T","simt":[0.473,0.592,0.673,0.722,0.831],"difft":[0.461,0.512,0.671,0.702,0.771],"ru":[0.467,0.553,0.672,0.712,0.802],"en":1.0,"opt":0.928,"ctrl":0.099,"before":0.103,"slope":2.27,"sim":0.831,"diff":0.771,"dru":750.0,"law":0.941,"S":0.775}];
+var LAWC={Ns:0.8983,Ds4:12.753,Ds:51.01,g:0.2623};
+(function(){
+var NS='http://www.w3.org/2000/svg';
+function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+var tip=document.getElementById('tip');
+function hook(node,html){
+  node.addEventListener('pointerenter',function(ev){
+    tip.innerHTML=html;tip.style.display='block';
+    var tw=tip.offsetWidth,px=ev.clientX+12,py=ev.clientY-tip.offsetHeight-10;
+    if(px+tw>innerWidth-8)px=ev.clientX-tw-12;
+    tip.style.left=px+'px';tip.style.top=Math.max(8,py)+'px';
+  });
+  node.addEventListener('pointerleave',function(){tip.style.display='none'});
+}
+function lawAcc(N,dru,p){var o=Math.pow(10,LAWC.g)/(LAWC.Ns/N+LAWC.Ds4/dru);var T=o/(1+o);return 0.1+0.9*(p===undefined?1:Math.max(0,(p-0.1)/0.9))*T}
+function rad(N){return Math.min(10,3+2.1*Math.sqrt(N))}
+var OPEN=DATA.filter(function(d){return d.dru});
+
+var GRIDC=[{"size":"55M","N":0.0548,"D":0.983,"acc":0.1322,"p_en":1.0},{"size":"55M","N":0.0548,"D":1.97,"acc":0.15,"p_en":1.0},{"size":"55M","N":0.0548,"D":6.0,"acc":0.152,"p_en":0.9978},{"size":"55M","N":0.0548,"D":10.6,"acc":0.186,"p_en":0.9933},{"size":"55M","N":0.0548,"D":17.1,"acc":0.174,"p_en":0.8822},{"size":"110M","N":0.11,"D":0.983,"acc":0.12,"p_en":1.0},{"size":"110M","N":0.11,"D":1.97,"acc":0.1385,"p_en":1.0},{"size":"110M","N":0.11,"D":6.0,"acc":0.189,"p_en":1.0},{"size":"110M","N":0.11,"D":10.6,"acc":0.21,"p_en":1.0},{"size":"110M","N":0.11,"D":17.1,"acc":0.236,"p_en":0.98},{"size":"336M","N":0.336,"D":0.983,"acc":0.116,"p_en":1.0},{"size":"336M","N":0.336,"D":1.97,"acc":0.13,"p_en":1.0},{"size":"336M","N":0.336,"D":6.0,"acc":0.202,"p_en":1.0},{"size":"336M","N":0.336,"D":10.6,"acc":0.256,"p_en":1.0},{"size":"336M","N":0.336,"D":17.1,"acc":0.274,"p_en":0.9933},{"size":"593M","N":0.593,"D":0.983,"acc":0.125,"p_en":1.0},{"size":"593M","N":0.593,"D":1.97,"acc":0.168,"p_en":1.0},{"size":"593M","N":0.593,"D":6.0,"acc":0.226,"p_en":1.0},{"size":"593M","N":0.593,"D":10.6,"acc":0.3395,"p_en":1.0},{"size":"593M","N":0.593,"D":17.1,"acc":0.333,"p_en":0.9956},{"size":"957M","N":0.957,"D":0.983,"acc":0.127,"p_en":1.0},{"size":"957M","N":0.957,"D":1.97,"acc":0.157,"p_en":1.0},{"size":"957M","N":0.957,"D":6.0,"acc":0.245,"p_en":1.0},{"size":"957M","N":0.957,"D":10.6,"acc":0.345,"p_en":1.0},{"size":"957M","N":0.957,"D":17.1,"acc":0.366,"p_en":0.9989},{"size":"2B","N":2.08,"D":0.983,"acc":0.135,"p_en":1.0},{"size":"2B","N":2.08,"D":1.97,"acc":0.144,"p_en":1.0},{"size":"2B","N":2.08,"D":6.0,"acc":0.262,"p_en":1.0},{"size":"2B","N":2.08,"D":10.6,"acc":0.376,"p_en":1.0},{"size":"2B","N":2.08,"D":17.1,"acc":0.433,"p_en":1.0},{"size":"4B","N":3.86,"D":0.983,"acc":0.113,"p_en":1.0},{"size":"4B","N":3.86,"D":1.97,"acc":0.165,"p_en":1.0},{"size":"4B","N":3.86,"D":6.0,"acc":0.235,"p_en":1.0},{"size":"4B","N":3.86,"D":10.6,"acc":0.373,"p_en":1.0},{"size":"4B","N":3.86,"D":17.1,"acc":0.387,"p_en":1.0}];
+// ---- 定律图谱 A:网格曲线族
+(function(){
+  var W=680,H=360,L=52,R=96,T=16,B=44,pw=W-L-R,ph=H-T-B;
+  var x=function(d){return L+pw*(Math.log10(d)-0)/(Math.log10(20)-0)};
+  var oy=function(o){return T+ph*(Math.log10(2)-Math.log10(o))/(Math.log10(2)-Math.log10(0.008))};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'网格迁移 odds 对文本量,按模型大小分线,对公式;数值见英俄网格结果页'});
+  [0.01,0.1,1].forEach(function(o){el('line',{x1:L,x2:W-R,y1:oy(o),y2:oy(o),'class':'c-grid'},svg);
+    var t=el('text',{x:L-6,y:oy(o)+4,'text-anchor':'end','class':'c-ax'},svg);t.textContent=o});
+  [[1,'1B'],[3,'3B'],[10,'10B']].forEach(function(p){var t=el('text',{x:x(p[0]),y:H-24,'text-anchor':'middle','class':'c-ax'},svg);t.textContent=p[1]});
+  var xt=el('text',{x:L+pw/2,y:H-6,'text-anchor':'middle','class':'c-ax'},svg);xt.textContent='训练文本 D(token,对数)';
+  var yt=el('text',{x:14,y:T+ph/2,'class':'c-ax',transform:'rotate(-90 14 '+(T+ph/2)+')','text-anchor':'middle'},svg);yt.textContent='迁移 odds(对数)';
+  var sizes={};
+  GRIDC.forEach(function(c){(sizes[c.size]=sizes[c.size]||[]).push(c)});
+  var order=['55M','110M','336M','593M','957M','2B'];
+  var shades=['--qw1','--qw1','--qw2','--qw2','--qw3','--qw4'];
+  order.forEach(function(sz,si){
+    var pts=(sizes[sz]||[]).sort(function(a,b){return a.D-b.D});
+    if(!pts.length)return;
+    var N=pts[0].N;
+    var lp='';
+    for(var i=0;i<=40;i++){var d=Math.pow(10,i*(Math.log10(20))/40);
+      var o=Math.pow(10,LAWC.g)/(LAWC.Ns/N+LAWC.Ds/d);
+      lp+=(i?'L':'M')+x(d).toFixed(1)+' '+oy(Math.max(o,0.008)).toFixed(1)}
+    el('path',{d:lp,fill:'none',stroke:'var(--line2)','stroke-width':1.2,'stroke-dasharray':'4 3'},svg);
+    var mp='';
+    pts.forEach(function(c,i){
+      var Tt=Math.max(0.005,(c.acc-0.1)/0.9/Math.max(c.p_en,0.05)); Tt=Math.min(Tt,0.99);
+      var o=Tt/(1-Tt);
+      mp+=(i?'L':'M')+x(c.D).toFixed(1)+' '+oy(Math.max(o,0.008)).toFixed(1);
+      var cc=el('circle',{cx:x(c.D),cy:oy(Math.max(o,0.008)),r:3,fill:'var('+shades[si]+')',stroke:'var(--bg)','stroke-width':1},svg);
+      hook(cc,'<b>'+sz+' / '+c.D+'B</b>正确率 '+c.acc.toFixed(2)+' · odds '+o.toFixed(3));
+    });
+    el('path',{d:mp,fill:'none','class':'c-line',stroke:'var('+shades[si]+')'},svg);
+    var last=pts[pts.length-1];
+    var Tt=Math.max(0.005,(last.acc-0.1)/0.9/Math.max(last.p_en,0.05)); Tt=Math.min(Tt,0.99);
+    var t=el('text',{x:W-R+6,y:oy(Math.max(Tt/(1-Tt),0.008))+4,'class':'c-lab',fill:'var('+shades[si]+')'},svg);t.textContent=sz;
+  });
+  document.getElementById('cfam').appendChild(svg);
+})();
+
+// ---- 定律图谱 B:等迁移景观
+(function(){
+  var W=340,H=300,L=40,R=12,T=14,B=40,pw=W-L-R,ph=H-T-B;
+  var nx=function(n){return L+pw*(Math.log10(n)-Math.log10(0.04))/(Math.log10(40)-Math.log10(0.04))};
+  var dy=function(d){return T+ph*(3-Math.log10(d))/(3-Math.log10(0.01))};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'等迁移景观:参数量×俄语量平面上的公式等高线、网格格子与开源模型'});
+  [[0.1,'0.1B'],[1,'1B'],[10,'10B']].forEach(function(p){var t=el('text',{x:nx(p[0]),y:H-26,'text-anchor':'middle','class':'c-ax'},svg);t.textContent=p[1]});
+  [[0.01,'0.01'],[1,'1B'],[100,'100B'],[1000,'1T']].forEach(function(p){var t=el('text',{x:L-4,y:dy(p[0])+3,'text-anchor':'end','class':'c-ax'},svg);t.textContent=p[1]});
+  var xt=el('text',{x:L+pw/2,y:H-8,'text-anchor':'middle','class':'c-ax'},svg);xt.textContent='参数量 N(对数)';
+  var yt=el('text',{x:12,y:T+ph/2,'class':'c-ax',transform:'rotate(-90 12 '+(T+ph/2)+')','text-anchor':'middle'},svg);yt.textContent='俄语量 D_ru(对数)';
+  [0.15,0.2,0.3,0.5,0.8].forEach(function(a){
+    var oN=(a-0.1)/0.9; var need=oN/(1-oN)/Math.pow(10,LAWC.g); // odds/k^g 需要的 1/denom
+    var p='';var started=false;
+    for(var i=0;i<=60;i++){
+      var n=Math.pow(10,Math.log10(0.04)+i*(Math.log10(40)-Math.log10(0.04))/60);
+      var dterm=1/need-LAWC.Ns/n;
+      if(dterm<=0){continue}
+      var d=LAWC.Ds4/dterm;
+      if(d>1000||d<0.01){if(started&&d>1000){p+='L'+nx(n).toFixed(1)+' '+dy(1000).toFixed(1)}continue}
+      p+=(started?'L':'M')+nx(n).toFixed(1)+' '+dy(d).toFixed(1);started=true;
+    }
+    el('path',{d:p,fill:'none',stroke:'var(--line2)','stroke-width':1.1},svg);
+  });
+  var cl=el('text',{x:nx(0.06),y:dy(300),'class':'c-ax'},svg);cl.textContent='0.8';
+  var cl2=el('text',{x:nx(0.06),y:dy(0.9),'class':'c-ax'},svg);cl2.textContent='0.15';
+  GRIDC.forEach(function(c){
+    el('circle',{cx:nx(c.N),cy:dy(c.D/2),r:1.8,fill:'var(--ink3)','fill-opacity':0.55},svg);
+  });
+  OPEN.forEach(function(d){
+    var c=el('circle',{cx:nx(d.N),cy:dy(d.dru),r:3.2,fill:'var(--qw3)',stroke:'var(--bg)','stroke-width':1},svg);
+    hook(c,'<b>'+d.fam+' '+d.lab+'</b>N '+d.N+'B · D_ru '+d.dru+'B · 实测 '+d.ru[4].toFixed(2));
+  });
+  var gl=el('text',{x:nx(0.3),y:dy(2.5),'class':'c-lab',fill:'var(--ink3)'},svg);gl.textContent='网格';
+  document.getElementById('iso').appendChild(svg);
+})();
+
+// ---- 定律图谱 C:k 幂律塌缩
+(function(){
+  var W=340,H=300,L=40,R=14,T=14,B=40,pw=W-L-R,ph=H-T-B;
+  var BIOS=[10,30,100,300,1000];
+  var x=function(b){return L+pw*(Math.log10(b)-1)/2};
+  var ry=function(r){return T+ph*(Math.log10(3.2)-Math.log10(r))/(Math.log10(3.2)-Math.log10(0.28))};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'odds(k)/odds(100) 双对数塌缩,21 个模型对 γ=0.262 参考线'});
+  [0.5,1,2].forEach(function(r){el('line',{x1:L,x2:W-R,y1:ry(r),y2:ry(r),'class':'c-grid'},svg);
+    var t=el('text',{x:L-4,y:ry(r)+3,'text-anchor':'end','class':'c-ax'},svg);t.textContent='×'+r});
+  BIOS.forEach(function(b){var t=el('text',{x:x(b),y:H-26,'text-anchor':'middle','class':'c-ax'},svg);t.textContent=b>=1000?'1k':b});
+  var xt=el('text',{x:L+pw/2,y:H-8,'text-anchor':'middle','class':'c-ax'},svg);xt.textContent='每人传记数 k(对数)';
+  var rp='';BIOS.forEach(function(b,i){rp+=(i?'L':'M')+x(b).toFixed(1)+' '+ry(Math.pow(b/100,LAWC.g)).toFixed(1)});
+  el('path',{d:rp,fill:'none',stroke:'var(--ink3)','stroke-width':2,'stroke-dasharray':'6 4'},svg);
+  var rl=el('text',{x:x(900),y:ry(Math.pow(10,LAWC.g))-8,'text-anchor':'end','class':'c-lab',fill:'var(--ink3)'},svg);rl.textContent='γ = 0.262';
+  DATA.filter(function(d){return d.ru[4]>=0.24}).forEach(function(d){
+    var odds=d.ru.map(function(a){a=Math.max(a,0.102);var Tt=Math.min((a-0.1)/0.9,0.995);return Tt/(1-Tt)});
+    var base=odds[2];
+    var p='';odds.forEach(function(o,i){var r=Math.max(0.28,Math.min(3.2,o/base));p+=(i?'L':'M')+x(BIOS[i]).toFixed(1)+' '+ry(r).toFixed(1)});
+    var ln=el('path',{d:p,fill:'none',stroke:'var(--qw2)','stroke-opacity':0.45,'stroke-width':1.2},svg);
+    hook(ln,'<b>'+d.fam+' '+d.lab+'</b>odds 相对 100 篇:'+odds.map(function(o){return (o/base).toFixed(2)}).join(' / '));
+  });
+  document.getElementById('kcol').appendChild(svg);
+})();
+
+// ---- 图五 词汇天花板
+(function(){
+  var W=680,H=420,L=52,R=20,T=16,B=44,pw=W-L-R,ph=H-T-B;
+  var x=function(v){return L+pw*(v-0.05)/0.9};
+  var y=function(v){return T+ph*(0.95-v)/0.9};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'词汇就绪度 S 对迁移正确率,对角线为天花板;数值见大表'});
+  [0.1,0.3,0.5,0.7,0.9].forEach(function(v){
+    el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),'class':'c-grid'},svg);
+    var t=el('text',{x:L-6,y:y(v)+4,'text-anchor':'end','class':'c-ax'},svg);t.textContent=v.toFixed(1);
+    var t2=el('text',{x:x(v),y:H-24,'text-anchor':'middle','class':'c-ax'},svg);t2.textContent=v.toFixed(1)});
+  var xt=el('text',{x:L+pw/2,y:H-6,'text-anchor':'middle','class':'c-ax'},svg);xt.textContent='S:基座词汇就绪度(探针答对率)';
+  var yt=el('text',{x:14,y:T+ph/2,'class':'c-ax',transform:'rotate(-90 14 '+(T+ph/2)+')','text-anchor':'middle'},svg);yt.textContent='微调后迁移(每人 1,000 篇)';
+  el('line',{x1:x(0.05),y1:y(0.05),x2:x(0.95),y2:y(0.95),stroke:'var(--ink3)','stroke-width':1.6,'stroke-dasharray':'6 4'},svg);
+  var dl=el('text',{x:x(0.84),y:y(0.90)-6,'class':'c-lab',fill:'var(--ink3)'},svg);dl.textContent='迁移 = S';
+  DATA.filter(function(d){return d.S!=null}).forEach(function(d){
+    var c=el('circle',{cx:x(d.S),cy:y(d.ru[4]),r:Math.max(3,2.4*Math.sqrt(Math.sqrt(d.N))*1.6),fill:'var(--qw2)','fill-opacity':0.75,stroke:'var(--bg)','stroke-width':1},svg);
+    hook(c,'<b>'+d.fam+' '+d.lab+'</b>S '+d.S.toFixed(2)+' · 迁移 '+d.ru[4].toFixed(2)+' · 折算 '+(d.ru[4]/d.S).toFixed(2));
+  });
+  [['qwen3.5-9b','Qwen3.5-9B',8,-8],['apertus-8b','Apertus-8B',8,12],['smollm3-3b','SmolLM3-3B',-64,-8],
+   ['gemma4-e2b','Gemma4-E2B',-78,20],['olmo2-13b','OLMo-2 13B',8,4],['pythia-12b','Pythia-12B',8,4],
+   ['cerebras-6.7b','Cerebras-6.7B',-88,10],['smollm2-1.7b','SmolLM2-1.7B',10,-2]].forEach(function(a){
+    var d=DATA.filter(function(q){return q.run===a[0]})[0];
+    if(!d||d.S==null)return;
+    var t=el('text',{x:x(d.S)+a[2],y:y(d.ru[4])+a[3],'class':'c-lab'},svg);t.textContent=a[1];
+  });
+  document.getElementById('ceil').appendChild(svg);
+})();
+
+// ---- 图六 损失指纹
+(function(){
+  var W=680,H=380,L=56,R=20,T=16,B=44,pw=W-L-R,ph=H-T-B;
+  var x=function(v){return L+pw*(v+0.30)/0.60};
+  var y=function(v){return T+ph*(0.15-v)/0.65};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'微调前后英语与俄语 held-out 损失变化散点;数值见仓库'});
+  [[-0.2,'−0.2'],[0,'0'],[0.2,'+0.2']].forEach(function(p){
+    var t=el('text',{x:x(p[0]),y:H-24,'text-anchor':'middle','class':'c-ax'},svg);t.textContent=p[1]});
+  [[-0.4,'−0.4'],[-0.2,'−0.2'],[0,'0']].forEach(function(p){
+    el('line',{x1:L,x2:W-R,y1:y(p[0]),y2:y(p[0]),'class':'c-grid'},svg);
+    var t=el('text',{x:L-6,y:y(p[0])+4,'text-anchor':'end','class':'c-ax'},svg);t.textContent=p[1]});
+  el('line',{x1:x(0),x2:x(0),y1:T,y2:T+ph,'class':'c-grid'},svg);
+  var xt=el('text',{x:L+pw/2,y:H-6,'text-anchor':'middle','class':'c-ax'},svg);xt.textContent='英文损失变化(微调后 − 前)';
+  var yt=el('text',{x:14,y:T+ph/2,'class':'c-ax',transform:'rotate(-90 14 '+(T+ph/2)+')','text-anchor':'middle'},svg);yt.textContent='俄语损失变化';
+  DATA.filter(function(d){return d.dl}).forEach(function(d){
+    var px=Math.max(-0.28,Math.min(0.28,d.dl[0])), py=Math.max(-0.48,Math.min(0.13,d.dl[1]));
+    var c=el('circle',{cx:x(px),cy:y(py),r:Math.max(3,2.4*Math.sqrt(Math.sqrt(d.N))*1.6),fill:'var(--qw2)','fill-opacity':0.75,stroke:'var(--bg)','stroke-width':1},svg);
+    hook(c,'<b>'+d.fam+' '+d.lab+'</b>Δ英 '+(d.dl[0]>0?'+':'')+d.dl[0].toFixed(2)+' · Δ俄 '+(d.dl[1]>0?'+':'')+d.dl[1].toFixed(2)+' · 迁移 '+d.ru[4].toFixed(2));
+  });
+  [['olmo2-13b','OLMo-2 13B',8,2],['pythia-410m','Pythia-410M',8,-6],['olmo3-7b','OLMo-3 7B',8,10],
+   ['apertus-8b','Apertus-8B',10,-4],['smollm3-3b','SmolLM3-3B',10,12],['qwen2.5-7b','Qwen2.5 7B',10,4],
+   ['cerebras-6.7b','Cerebras-6.7B',-96,12]].forEach(function(a){
+    var d=DATA.filter(function(q){return q.run===a[0]})[0];
+    if(!d||!d.dl)return;
+    var t=el('text',{x:x(Math.max(-0.28,Math.min(0.28,d.dl[0])))+a[2],y:y(Math.max(-0.48,Math.min(0.13,d.dl[1])))+a[3],'class':'c-lab'},svg);t.textContent=a[1];
+  });
+  document.getElementById('loss').appendChild(svg);
+})();
+
+// ---- 图A 暴露-迁移地图
+(function(){
+  var W=680,H=430,L=44,R=24,T=18,B=46,pw=W-L-R,ph=H-T-B;
+  var x=function(d){return L+pw*(Math.log10(d)-Math.log10(0.015))/(3-Math.log10(0.015))};
+  var y=function(v){return T+ph*(1-v)};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'俄语暴露量对迁移率的地图,21 个语料公开模型,带公式等参数线;数值见大表'});
+  [0.25,0.5,0.75,1.0].forEach(function(v){el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),'class':'c-grid'},svg)});
+  el('line',{x1:L,x2:W-R,y1:y(0.10),y2:y(0.10),'class':'c-ref'},svg);
+  [[0.10,'0.10'],[0.5,'0.50'],[1.0,'1.00']].forEach(function(p){var t=el('text',{x:L-6,y:y(p[0])+4,'text-anchor':'end','class':'c-ax'},svg);t.textContent=p[1]});
+  [[0.02,'0.02B'],[0.1,'0.1B'],[1,'1B'],[10,'10B'],[100,'100B'],[1000,'1T']].forEach(function(p){var t=el('text',{x:x(p[0]),y:H-24,'text-anchor':'middle','class':'c-ax'},svg);t.textContent=p[1]});
+  var xt=el('text',{x:L+pw/2,y:H-6,'text-anchor':'middle','class':'c-ax'},svg);xt.textContent='读过的俄语(网格 token,对数轴)';
+  [[0.3,'0.3B'],[3,'3B'],[30,'30B']].forEach(function(nn){
+    var d='';
+    for(var i=0;i<=90;i++){var dr=Math.pow(10,Math.log10(0.015)+i*(3-Math.log10(0.015))/90);d+=(i?'L':'M')+x(dr).toFixed(1)+' '+y(lawAcc(nn[0],dr)).toFixed(1)}
+    el('path',{d:d,fill:'none',stroke:'var(--line2)','stroke-width':1.4,'stroke-dasharray':'5 4'},svg);
+    var t=el('text',{x:W-R-2,y:y(lawAcc(nn[0],1000))-5,'text-anchor':'end','class':'c-ax'},svg);t.textContent='公式 N='+nn[1];
+  });
+  var fams={};
+  OPEN.forEach(function(d){(fams[d.fam]=fams[d.fam]||[]).push(d)});
+  Object.keys(fams).forEach(function(f){
+    var pts=fams[f].slice().sort(function(a,b){return (a.dru-b.dru)||(a.N-b.N)});
+    if(pts.length>1){
+      var d='';pts.forEach(function(p,i){d+=(i?'L':'M')+x(p.dru).toFixed(1)+' '+y(p.ru[4]).toFixed(1)});
+      el('path',{d:d,fill:'none',stroke:'var(--line2)','stroke-width':1.2},svg);
+    }
+  });
+  OPEN.forEach(function(d){
+    var c=el('circle',{cx:x(d.dru),cy:y(d.ru[4]),r:rad(d.N),fill:'var(--qw3)','fill-opacity':0.85,stroke:'var(--bg)','stroke-width':1},svg);
+    hook(c,'<b>'+d.fam+' '+d.lab+'</b>俄语 '+d.dru+'B · 实测 '+d.ru[4].toFixed(2)+' · 公式 '+(d.law||0).toFixed(2));
+  });
+  var LBL=[['Pythia',0.234,0.35,-8,'end','Pythia 70M→12B'],['Cerebras',0.045,0.065,0,'middle','Cerebras 111M→6.7B'],
+           ['SmolLM2',0.9,0.155,10,'start','SmolLM2 135M→1.7B'],['OLMo-2',0.56,0.53,10,'start','OLMo-2 1B→13B'],
+           ['OLMo-3',3.9,0.67,0,'middle','OLMo-3 7B/32B'],['SmolLM3',82,0.6,0,'middle','SmolLM3-3B'],
+           ['Apertus',750,0.85,-6,'end','Apertus-8B']];
+  LBL.forEach(function(l){var t=el('text',{x:x(l[1])+l[3],y:y(l[2]),'text-anchor':l[4],'class':'c-lab',fill:'var(--ink2)'},svg);t.textContent=l[5]});
+  var rl=el('text',{x:L+4,y:y(0.10)-5,'class':'c-ax'},svg);rl.textContent='随机';
+  document.getElementById('map').appendChild(svg);
+})();
+
+// ---- 图B 斜率
+(function(){
+  var S=DATA.filter(function(d){return d.ru[4]>=0.24}).sort(function(a,b){return a.slope-b.slope});
+  var W=680,H=70+S.length*16,L=132,R=24,T=28,B=26,pw=W-L-R,ph=H-T-B;
+  var x=function(v){return L+pw*Math.log10(v)/Math.log10(8)};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'每十倍传记的 odds 因子(对数轴 ×1 到 ×8),21 个高于机会线的模型;数值见大表'});
+  [1.0,2.0,4.0,8.0].forEach(function(v){
+    el('line',{x1:x(v),x2:x(v),y1:T,y2:T+ph,'class':'c-grid'},svg);
+    var t=el('text',{x:x(v),y:H-8,'text-anchor':'middle','class':'c-ax'},svg);t.textContent='×'+v.toFixed(1);
+  });
+  el('line',{x1:x(1.83),x2:x(1.83),y1:T-6,y2:T+ph,'class':'c-cross'},svg);
+  var rt=el('text',{x:x(1.83),y:T-12,'text-anchor':'middle','class':'c-ax'},svg);rt.textContent='公式 ×1.83';
+  S.forEach(function(d,i){
+    var yy=T+(i+0.5)*ph/S.length;
+    var nm=el('text',{x:L-8,y:yy+4,'text-anchor':'end','class':'c-ax',fill:'var(--ink2)'},svg);nm.textContent=d.fam+' '+d.lab;
+    el('line',{x1:x(1.0),x2:x(d.slope),y1:yy,y2:yy,stroke:'var(--line2)','stroke-width':1},svg);
+    var c=el('circle',{cx:x(d.slope),cy:yy,r:4,fill:'var(--qw3)',stroke:'var(--bg)','stroke-width':1},svg);
+    hook(c,'<b>'+d.fam+' '+d.lab+'</b>每 ×10 篇,odds ×'+d.slope.toFixed(2));
+  });
+  document.getElementById('slope').appendChild(svg);
+})();
+
+// ---- 图C 通道分离
+(function(){
+  var W=680,H=330,L=44,R=24,T=18,B=46,pw=W-L-R,ph=H-T-B;
+  var x=function(d){return L+pw*(Math.log10(d)-Math.log10(0.015))/(3-Math.log10(0.015))};
+  var y=function(v){return T+ph*(0.35-v)/(0.35-(-0.08))};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'形近词减不同词的正确率差,对俄语暴露量;数值见大表'});
+  [0,0.1,0.2,0.3].forEach(function(v){el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),'class':v?'c-grid':'c-ref'},svg);
+    var t=el('text',{x:L-6,y:y(v)+4,'text-anchor':'end','class':'c-ax'},svg);t.textContent=(v>0?'+':'')+v.toFixed(1)});
+  [[0.02,'0.02B'],[0.1,'0.1B'],[1,'1B'],[10,'10B'],[100,'100B'],[1000,'1T']].forEach(function(p){var t=el('text',{x:x(p[0]),y:H-24,'text-anchor':'middle','class':'c-ax'},svg);t.textContent=p[1]});
+  var xt=el('text',{x:L+pw/2,y:H-6,'text-anchor':'middle','class':'c-ax'},svg);xt.textContent='读过的俄语(网格 token,对数轴)';
+  OPEN.forEach(function(d){
+    var g=d.sim-d.diff;
+    var c=el('circle',{cx:x(d.dru),cy:y(g),r:rad(d.N),fill:'var(--qw3)','fill-opacity':0.85,stroke:'var(--bg)','stroke-width':1},svg);
+    hook(c,'<b>'+d.fam+' '+d.lab+'</b>形近 '+d.sim.toFixed(2)+' − 不同 '+d.diff.toFixed(2)+' = '+(g>=0?'+':'')+g.toFixed(2));
+  });
+  [['OLMo-3 32B',3.72,0.32,0,-12],['OLMo-3 7B',4.03,0.233,12,4],['OLMo-2 13B',0.627,0.221,10,4],['Apertus-8B',750,0.06,-8,-10],['SmolLM3-3B',82,0.204,0,-12]].forEach(function(l){
+    var t=el('text',{x:x(l[1])+l[3],y:y(l[2])+l[4],'text-anchor':l[3]>0?'start':(l[3]<0?'end':'middle'),'class':'c-lab',fill:'var(--ink2)'},svg);t.textContent=l[0];
+  });
+  document.getElementById('chan').appendChild(svg);
+})();
+
+// ---- 图D 理解对产出
+(function(){
+  var W=680,H=430,L=44,R=24,T=18,B=46,pw=W-L-R,ph=H-T-B;
+  var x=function(v){return L+pw*v};
+  var y=function(v){return T+ph*(1-v)};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'英文选项正确率对俄语选项正确率,34 个模型;数值见大表'});
+  [0.25,0.5,0.75,1.0].forEach(function(v){el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),'class':'c-grid'},svg);
+    el('line',{x1:x(v),x2:x(v),y1:T,y2:T+ph,'class':'c-grid'},svg)});
+  el('line',{x1:x(0),y1:y(0),x2:x(1),y2:y(1),'class':'c-cross'},svg);
+  var dl=el('text',{x:x(0.84),y:y(0.84)-8,'text-anchor':'middle','class':'c-ax',transform:'rotate(-43 '+x(0.84)+' '+(y(0.84)-8)+')'},svg);dl.textContent='两列相等';
+  [[0.1,'0.10'],[0.5,'0.50'],[1.0,'1.00']].forEach(function(p){
+    var t=el('text',{x:L-6,y:y(p[0])+4,'text-anchor':'end','class':'c-ax'},svg);t.textContent=p[1];
+    var t2=el('text',{x:x(p[0]),y:H-24,'text-anchor':'middle','class':'c-ax'},svg);t2.textContent=p[1]});
+  var xt=el('text',{x:L+pw/2,y:H-6,'text-anchor':'middle','class':'c-ax'},svg);xt.textContent='俄语提问 + 英文选项(理解与检索)';
+  var yt=el('text',{x:14,y:T+ph/2,'class':'c-ax',transform:'rotate(-90 14 '+(T+ph/2)+')','text-anchor':'middle'},svg);yt.textContent='俄语提问 + 俄语选项';
+  DATA.forEach(function(d){
+    var c=el('circle',{cx:x(d.opt),cy:y(d.ru[4]),r:rad(d.N),fill:'var(--qw3)','fill-opacity':0.85,stroke:'var(--bg)','stroke-width':1},svg);
+    hook(c,'<b>'+d.fam+' '+d.lab+'</b>英文选项 '+d.opt.toFixed(2)+' · 俄语选项 '+d.ru[4].toFixed(2));
+  });
+  [['Pythia 12B',0.996,0.324,-10,4,'end'],['Qwen3.5 9B',0.994,0.888,-10,-6,'end'],['Apertus-8B',0.928,0.802,-10,10,'end'],
+   ['Cerebras 6.7B',0.892,0.135,0,16,'middle'],['Pythia 70M',0.168,0.113,10,-6,'start']].forEach(function(l){
+    var t=el('text',{x:x(l[1])+l[3],y:y(l[2])+l[4],'text-anchor':l[5],'class':'c-lab',fill:'var(--ink2)'},svg);t.textContent=l[0];
+  });
+  document.getElementById('comp').appendChild(svg);
+})();
+
+// ---- 对账散点:同一条公式,分词类两张
+(function(){
+  function panel(div,key,labels){
+    var W=340,H=340,L=40,R=14,T=14,B=36,pw=W-L-R,ph=H-T-B;
+    var x=function(v){return L+pw*(v-0.05)/(1.0-0.05)};
+    var y=function(v){return T+ph*(1.0-v)/(1.0-0.05)};
+    var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'公式预测对'+(key==='diff'?'真不同词':'形近词')+'实测;数值见大表'});
+    [0.1,0.5,0.9].forEach(function(v){
+      el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),'class':'c-grid'},svg);
+      var t=el('text',{x:L-5,y:y(v)+4,'text-anchor':'end','class':'c-ax'},svg);t.textContent=v.toFixed(1);
+      var t2=el('text',{x:x(v),y:H-16,'text-anchor':'middle','class':'c-ax'},svg);t2.textContent=v.toFixed(1);
+    });
+    el('line',{x1:x(0.05),y1:y(0.05),x2:x(1.0),y2:y(1.0),'class':'c-cross'},svg);
+    var xt=el('text',{x:L+pw/2,y:H-2,'text-anchor':'middle','class':'c-ax'},svg);xt.textContent='混合公式 × 实测 P_en';
+    OPEN.forEach(function(d){
+      var m=d[key];
+      var c=el('circle',{cx:x(d.law),cy:y(m),r:rad(d.N)*0.8,fill:'var(--qw3)','fill-opacity':0.85,stroke:'var(--bg)','stroke-width':1},svg);
+      hook(c,'<b>'+d.fam+' '+d.lab+'</b>公式 '+d.law.toFixed(2)+' · 实测('+(key==='diff'?'不同词':'形近词')+') '+m.toFixed(2)+' · 差 '+(m-d.law>=0?'+':'')+(m-d.law).toFixed(2));
+    });
+    labels.forEach(function(l){
+      var d=OPEN.filter(function(e){return e.fam===l[0]&&e.lab===l[1]})[0];
+      if(!d)return;
+      var t=el('text',{x:x(d.law)+l[2],y:y(d[key])+l[3],'text-anchor':l[2]>0?'start':(l[2]<0?'end':'middle'),'class':'c-lab',fill:'var(--ink2)'},svg);
+      t.textContent=d.fam+' '+d.lab;
+    });
+    document.getElementById(div).appendChild(svg);
+  }
+  panel('scbD','diff',[['OLMo-3','32B',8,4],['OLMo-2','7B',8,0],['Pythia','12B',8,0],['SmolLM3','3B',0,16],['Apertus','8B',-6,12],['OLMo-3','7B',8,10]]);
+  panel('scbS','sim',[['OLMo-3','32B',8,4],['OLMo-2','7B',8,0],['Pythia','12B',8,0],['SmolLM3','3B',0,16],['Apertus','8B',-6,12],['OLMo-3','7B',8,4]]);
+})();
+
+// ---- 逐家族:实测对公式(对账小图)
+(function(){
+  function lawK(N,dru,k,p){var o=Math.pow(k/100,LAWC.g)/(LAWC.Ns/N+LAWC.Ds4/dru);var T=o/(1+o);return 0.1+0.9*Math.max(0,(p-0.1)/0.9)*T}
+  var fams={};
+  OPEN.forEach(function(d){if(!fams[d.fam]||d.N>fams[d.fam].N)fams[d.fam]=d});
+  var picks=[];
+  ['OLMo-3','OLMo-2','Pythia','Cerebras','SmolLM2','SmolLM3','Apertus'].forEach(function(f){if(fams[f])picks.push(fams[f])});
+  var seven=OPEN.filter(function(d){return d.fam==='OLMo-3'&&d.lab==='7B'})[0];
+  if(seven)picks.splice(1,0,seven);
+  var BIOS=[10,30,100,300,1000];
+  picks.forEach(function(d){
+    var W=200,H=150,L=26,R=8,T=20,B=18,pw=W-L-R,ph=H-T-B;
+    var x=function(b){return L+pw*(Math.log10(b)-1)/2};
+    var y=function(v){return T+ph*(1-v)};
+    var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':d.fam+' '+d.lab+' 实测对公式;数值见大表'});
+    el('line',{x1:L,x2:W-R,y1:y(0.10),y2:y(0.10),'class':'c-ref'},svg);
+    el('line',{x1:L,x2:W-R,y1:y(0.5),y2:y(0.5),'class':'c-grid'},svg);
+    [[0.1,'0.1'],[0.5,'0.5'],[1.0,'1.0']].forEach(function(p){var t=el('text',{x:L-3,y:y(p[0])+3,'text-anchor':'end','class':'c-ax','font-size':'9'},svg);t.textContent=p[1]});
+    var tt=el('text',{x:L,y:11,'class':'c-lab',fill:'var(--ink2)'},svg);tt.textContent=d.fam+' '+d.lab;
+    var gap=d.ru[4]-d.law;
+    var gl=el('text',{x:W-R,y:11,'text-anchor':'end','class':'c-lab',fill:'var(--ink3)'},svg);gl.textContent=(gap>=0?'+':'')+gap.toFixed(2);
+    var lp='';BIOS.forEach(function(b,i){lp+=(i?'L':'M')+x(b).toFixed(1)+' '+y(lawK(d.N,d.dru,b,d.en)).toFixed(1)});
+    el('path',{d:lp,fill:'none',stroke:'var(--ink3)','stroke-width':1.5,'stroke-dasharray':'5 4'},svg);
+    var mp='';d.ru.forEach(function(a,i){mp+=(i?'L':'M')+x(BIOS[i]).toFixed(1)+' '+y(a).toFixed(1)});
+    el('path',{d:mp,'class':'c-line',stroke:'var(--ol)','stroke-width':1.8},svg);
+    d.ru.forEach(function(a,i){var c=el('circle',{cx:x(BIOS[i]),cy:y(a),r:2.2,fill:'var(--ol)'},svg);
+      hook(c,'<b>'+d.fam+' '+d.lab+'</b>实测 @'+BIOS[i]+':'+a.toFixed(2)+' · 公式 '+lawK(d.N,d.dru,BIOS[i],d.en).toFixed(2))});
+    var fig=document.createElement('div');fig.className='chart';fig.appendChild(svg);
+    document.getElementById('lawgrid').appendChild(fig);
+  });
+})();
+
+// ---- 通道小图(每家族最大模型)
+(function(){
+  var fams={};
+  DATA.forEach(function(d){if(!d.simt)return; if(!fams[d.fam]||d.N>fams[d.fam].N)fams[d.fam]=d});
+  var order=['Qwen3.5','Qwen2.5','Gemma-4','OLMo-3','OLMo-2','Pythia','Cerebras','SmolLM2','SmolLM3','Apertus'];
+  var BIOS=[10,30,100,300,1000];
+  order.forEach(function(f){
+    var d=fams[f]; if(!d)return;
+    var W=200,H=150,L=26,R=8,T=20,B=18,pw=W-L-R,ph=H-T-B;
+    var x=function(b){return L+pw*(Math.log10(b)-1)/2};
+    var y=function(v){return T+ph*(1-v)};
+    var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':f+' '+d.lab+' 两通道随传记数;数值见下表'});
+    el('line',{x1:L,x2:W-R,y1:y(0.10),y2:y(0.10),'class':'c-ref'},svg);
+    el('line',{x1:L,x2:W-R,y1:y(0.5),y2:y(0.5),'class':'c-grid'},svg);
+    [[0.1,'0.1'],[0.5,'0.5'],[1.0,'1.0']].forEach(function(p){var t=el('text',{x:L-3,y:y(p[0])+3,'text-anchor':'end','class':'c-ax','font-size':'9'},svg);t.textContent=p[1];t.style.font='400 9px var(--text)'});
+    var tt=el('text',{x:L,y:11,'class':'c-lab',fill:'var(--ink2)'},svg);tt.textContent=f+' '+d.lab;
+    [['difft','--qw3'],['simt','--ol']].forEach(function(sr){
+      var v=d[sr[0]];
+      var path='';v.forEach(function(a,i){path+=(i?'L':'M')+x(BIOS[i]).toFixed(1)+' '+y(a).toFixed(1)});
+      el('path',{d:path,'class':'c-line',stroke:'var('+sr[1]+')','stroke-width':1.8},svg);
+      v.forEach(function(a,i){var c=el('circle',{cx:x(BIOS[i]),cy:y(a),r:2.2,fill:'var('+sr[1]+')'},svg);
+        hook(c,'<b>'+f+' '+d.lab+'</b>'+(sr[0]==='simt'?'形近':'真不同')+' @'+BIOS[i]+' 篇:'+a.toFixed(2))});
+    });
+    var fig=document.createElement('div');fig.className='chart';fig.appendChild(svg);
+    document.getElementById('kgrid').appendChild(fig);
+  });
+})();
+
+// ---- 页签
+(function(){
+  var tabs=document.querySelectorAll('.tab');
+  tabs.forEach(function(b){b.addEventListener('click',function(){
+    tabs.forEach(function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b?'true':'false')});
+    ['view-main','view-score','view-table'].forEach(function(id){document.getElementById(id).hidden=(id!==b.dataset.v)});
+  })});
+})();
+})();
+
+(function(){ // 零参数的预测:OLMo-3 实测对公式
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+  var BIOS=[10,30,100,300,1000];
+  var S=[
+    {n:'OLMo-3 7B measured',     c:'--ol',   v:[0.222,0.273,0.291,0.327,0.427], main:1},
+    {n:'Formula (per-language)', c:'--ink2', v:[0.227,0.262,0.308,0.358,0.420], dash:'6 4'}
+  ];
+  var W=680,H=300,L=38,R=196,T=18,B=34,pw=W-L-R,ph=H-T-B;
+  var x=function(b){return L+pw*(Math.log10(b)-1)/2};
+  var y=function(v){return T+ph*(0.60-v)/(0.60-0.05)};
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'OLMo-3 7B Russian transfer by bios per person: measured curve against the formula zero-parameter prediction; values in the table view'});
+  [0.3,0.5].forEach(function(v){el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),'class':'c-grid'},svg)});
+  el('line',{x1:L,x2:W-R,y1:y(0.10),y2:y(0.10),'class':'c-ref'},svg);
+  [[0.10,'0.10'],[0.3,'0.30'],[0.5,'0.50']].forEach(function(p){var t=el('text',{x:L-6,y:y(p[0])+4,'text-anchor':'end','class':'c-ax'},svg);t.textContent=p[1]});
+  var rl=el('text',{x:L+4,y:y(0.10)-5,'class':'c-ax'},svg);rl.textContent='chance';
+  BIOS.forEach(function(b){var t=el('text',{x:x(b),y:H-10,'text-anchor':'middle','class':'c-ax'},svg);t.textContent=b>=1000?'1,000':b});
+  S.forEach(function(s){
+    var d=s.v.map(function(v,i){return (i?'L':'M')+x(BIOS[i]).toFixed(1)+' '+y(v).toFixed(1)}).join('');
+    if(s.main){el('path',{d:d,'class':'c-line',stroke:'var('+s.c+')'},svg)}
+    else{el('path',{d:d,fill:'none',stroke:'var('+s.c+')','stroke-width':1.6,'stroke-dasharray':s.dash},svg)}
+    s.v.forEach(function(v,i){el('circle',{cx:x(BIOS[i]),cy:y(v),r:s.main?3.6:2.4,fill:'var('+s.c+')',stroke:'var(--bg)','stroke-width':1},svg)});
+  });
+  var labs=S.map(function(s){return {s:s,ty:y(s.v[4])}}).sort(function(a,b){return a.ty-b.ty});
+  for(var i=1;i<labs.length;i++)if(labs[i].ty-labs[i-1].ty<15)labs[i].ty=labs[i-1].ty+15;
+  labs.forEach(function(l){
+    var t=el('text',{x:W-R+8,y:l.ty+4,'class':'c-lab',fill:'var('+l.s.c+')'},svg);
+    t.textContent=l.s.n+' '+l.s.v[4].toFixed(2);
+  });
+  var cross=el('line',{y1:T,y2:T+ph,'class':'c-cross',visibility:'hidden'},svg);
+  document.getElementById('cmpC').appendChild(svg);
+  var tip=document.getElementById('tip');
+  function show(ev){
+    var r=svg.getBoundingClientRect(),sx=(ev.clientX-r.left)*W/r.width;
+    if(sx<L-8||sx>W-R+8){hide();return}
+    var bi=0,bd=1e9;
+    BIOS.forEach(function(b,i){var d=Math.abs(x(b)-sx);if(d<bd){bd=d;bi=i}});
+    cross.setAttribute('x1',x(BIOS[bi]));cross.setAttribute('x2',x(BIOS[bi]));cross.setAttribute('visibility','visible');
+    var cs=getComputedStyle(document.documentElement);
+    var h='<b>'+(BIOS[bi]>=1000?'1,000':BIOS[bi])+' bios per person</b>';
+    S.forEach(function(s){
+      h+='<div class="tr"><span><i style="background:'+cs.getPropertyValue(s.c).trim()+'"></i>'+s.n+'</span><em>'+s.v[bi].toFixed(3)+'</em></div>';
+    });
+    tip.innerHTML=h;tip.style.display='block';
+    var tw=tip.offsetWidth,th=tip.offsetHeight;
+    var px=ev.clientX+14,py=ev.clientY-th/2;
+    if(px+tw>innerWidth-8)px=ev.clientX-tw-14;
+    py=Math.max(8,Math.min(innerHeight-th-8,py));
+    tip.style.left=px+'px';tip.style.top=py+'px';
+  }
+  function hide(){tip.style.display='none';cross.setAttribute('visibility','hidden')}
+  svg.addEventListener('pointermove',show);
+  svg.addEventListener('pointerleave',hide);
+})();
+</script>
+</body>
+</html>
